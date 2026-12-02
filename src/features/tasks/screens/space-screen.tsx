@@ -68,10 +68,10 @@ export function SpaceScreen() {
     <ScreenFrame>
       <ScreenHeader
         title={
-          <>
-            <span className="min-w-0 truncate">{space.name}</span>
+          <span className="inline-flex max-w-full items-center gap-2">
+            <span className="truncate">{space.name}</span>
             {spaceVisibility(space) === "private" && <Lock className="size-4 shrink-0 text-fg-faint" aria-label="Private client" />}
-          </>
+          </span>
         }
         color={space.color}
         meta={<span>{projects.length === 1 ? "1 project" : `${projects.length} projects`}</span>}

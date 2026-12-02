@@ -27,6 +27,7 @@ export function SpacePreview() {
         name: "Northwind Freight",
         color: "#2563eb",
         personal: false,
+        visibility: "private",
         projects: [
           { id: "88888888-0000-4000-8000-000000000001", name: "Portal launch", color: "#16a34a", visibility: "workspace", archived: false, lists: [list(1), list(2)] },
           { id: "88888888-0000-4000-8000-000000000002", name: "Board reporting", color: "#ca8a04", visibility: "private", archived: false, lists: [list(3)] },

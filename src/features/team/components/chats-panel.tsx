@@ -44,7 +44,7 @@ export function ChatsPanel({ group, lists }: { group: ChatsGroup; lists: ListHan
     <div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-border-subtle px-4 py-3">
         <p className="flex items-center gap-2 text-14 font-semibold text-fg">
-          <MessagesSquare className="size-4 text-fg-muted" aria-hidden /> {group.name}
+          <MessagesSquare className="size-4 text-fg-muted" aria-hidden /> All {group.name.toLowerCase()}
         </p>
         <div className="flex gap-2">
           {KINDS.map((k) => (

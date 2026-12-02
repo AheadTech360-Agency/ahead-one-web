@@ -186,13 +186,24 @@ export function SpaceMembersEditor({ spaceId }: { spaceId: string }) {
 
 /** Edit a client: name, colour, who can see it and, when private, the people on it. */
 export function EditSpaceDialog({ spaceId, open, onOpenChange }: { spaceId: string; open: boolean; onOpenChange: (o: boolean) => void }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent title="Edit client" description="Its name, colour and who can see it." size="md">
+        <EditSpaceForm key={spaceId} spaceId={spaceId} onDone={() => onOpenChange(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Mounted with the dialog, so the fields start from the client as it is when the dialog opens. */
+function EditSpaceForm({ spaceId, onDone }: { spaceId: string; onDone: () => void }) {
   const { workspaceId } = useWorkspace();
   const space = useTree(workspaceId).data?.find((s) => s.id === spaceId);
   const update = useUpdateSpace(workspaceId ?? "");
   const saved = spaceVisibility(space);
-  const [name, setName] = useState("");
-  const [color, setColor] = useState("");
-  const [visibility, setVisibility] = useState<Visibility>("workspace");
+  const [name, setName] = useState(space?.name ?? "");
+  const [color, setColor] = useState(space?.color ?? SPACE_COLORS[0]);
+  const [visibility, setVisibility] = useState<Visibility>(saved);
   const [confirming, setConfirming] = useState(false);
   const trimmed = name.trim();
 
@@ -207,9 +218,14 @@ export function EditSpaceDialog({ spaceId, open, onOpenChange }: { spaceId: stri
       },
       {
         onSuccess: () => {
-          toast.success(visibility !== saved && visibility === "private" ? "Client is now private" : "Client updated");
           setConfirming(false);
-          onOpenChange(false);
+          if (visibility !== saved && visibility === "private") {
+            // Stay open: the people list appears now, so the right people can be added straight away.
+            toast.success("Client is now private", { description: "Add the people who should keep access." });
+            return;
+          }
+          toast.success("Client updated");
+          onDone();
         },
         onError: (e) => {
           setConfirming(false);
@@ -221,76 +237,62 @@ export function EditSpaceDialog({ spaceId, open, onOpenChange }: { spaceId: stri
 
   return (
     <>
-      <Dialog
-        open={open}
-        onOpenChange={(o) => {
-          if (o && space) {
-            setName(space.name);
-            setColor(space.color);
-            setVisibility(saved);
-          }
-          onOpenChange(o);
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!trimmed) return;
+          if (needsPrivateWarning(saved, visibility)) setConfirming(true);
+          else save();
         }}
       >
-        <DialogContent title="Edit client" description="Its name, colour and who can see it." size="md">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!trimmed) return;
-              if (needsPrivateWarning(saved, visibility)) setConfirming(true);
-              else save();
-            }}
-          >
-            <DialogBody className="flex flex-col gap-4">
-              <Field label="Name">
-                <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus />
-              </Field>
-              <fieldset className="flex flex-col gap-2">
-                <legend className="mb-1 text-13 font-medium text-fg">Colour</legend>
-                <div className="flex flex-wrap gap-2">
-                  {SPACE_COLORS.map((c) => (
-                    <label
-                      key={c}
-                      className={cn(
-                        "relative size-8 cursor-pointer rounded-full border-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
-                        color === c ? "border-fg" : "border-transparent",
-                      )}
-                      style={{ backgroundColor: c }}
-                    >
-                      <input type="radio" name="space-color" className="sr-only" checked={color === c} onChange={() => setColor(c)} aria-label={c} />
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              <VisibilityChoice value={visibility} onChange={setVisibility} name="space-visibility" />
-              {needsPrivateWarning(saved, visibility) && (
-                <p role="note" className="rounded-sm bg-warning-subtle px-3 py-2 text-12 text-warning-text">
-                  {PRIVATE_WARNING}
-                </p>
-              )}
-              {saved === "private" && visibility === "workspace" && (
-                <p className="text-12 text-fg-muted">Everyone in the workspace will be able to find this client.</p>
-              )}
-              {saved === "private" && visibility === "private" && (
-                <section aria-labelledby="space-people" className="flex flex-col gap-2">
-                  <h3 id="space-people" className="text-13 font-medium text-fg">
-                    People with access
-                  </h3>
-                  <SpaceMembersEditor spaceId={spaceId} />
-                </section>
-              )}
-            </DialogBody>
-            <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-                Cancel
-              </Button>
-              <Button type="submit" variant="primary" loading={update.isPending && !confirming} disabled={!trimmed || !space}>
-                Save changes
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+        <DialogBody className="flex flex-col gap-4">
+          <Field label="Name">
+            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus />
+          </Field>
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-1 text-13 font-medium text-fg">Colour</legend>
+            <div className="flex flex-wrap gap-2">
+              {SPACE_COLORS.map((c) => (
+                <label
+                  key={c}
+                  className={cn(
+                    "relative size-8 cursor-pointer rounded-full border-2 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                    color === c ? "border-fg" : "border-transparent",
+                  )}
+                  style={{ backgroundColor: c }}
+                >
+                  <input type="radio" name="space-color" className="sr-only" checked={color === c} onChange={() => setColor(c)} aria-label={c} />
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <VisibilityChoice value={visibility} onChange={setVisibility} name="space-visibility" />
+          {needsPrivateWarning(saved, visibility) && (
+            <p role="note" className="rounded-sm bg-warning-subtle px-3 py-2 text-12 text-warning-text">
+              {PRIVATE_WARNING}
+            </p>
+          )}
+          {saved === "private" && visibility === "workspace" && (
+            <p className="text-12 text-fg-muted">Everyone in the workspace will be able to find this client.</p>
+          )}
+          {saved === "private" && visibility === "private" && (
+            <section aria-labelledby="space-people" className="flex flex-col gap-2">
+              <h3 id="space-people" className="text-13 font-medium text-fg">
+                People with access
+              </h3>
+              <SpaceMembersEditor spaceId={spaceId} />
+            </section>
+          )}
+        </DialogBody>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onDone}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" loading={update.isPending && !confirming} disabled={!trimmed || !space}>
+            Save changes
+          </Button>
+        </DialogFooter>
+      </form>
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
