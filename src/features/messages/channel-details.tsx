@@ -28,6 +28,10 @@ import {
 } from "./api";
 import { CHANNEL_NAME, displayName, normalizeChannelName } from "./format";
 import { PersonList } from "./person-picker";
+import { Switch } from "@/ui/checkbox";
+import { tasksEnabledOf } from "../spaces-chat-contract";
+import { canToggleChatTasks } from "./chat-tasks";
+import { useSetChatTasks } from "./chat-tasks-api";
 
 export function canAdminChannel(c: Conversation, meId: string | undefined, role: Parameters<typeof roleAtLeast>[0]) {
   return c.created_by === meId || roleAtLeast(role, "admin");
@@ -144,6 +148,7 @@ export function ChannelDetails({
   const add = useAddChannelMember(c.id);
   const remove = useRemoveChannelMember(c.id);
   const leave = useLeaveChannel();
+  const setTasks = useSetChatTasks(c.id);
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -186,6 +191,23 @@ export function ChannelDetails({
             </dl>
           )}
         </section>
+
+        {canToggleChatTasks(role) && (
+          <section className="border-b border-border-subtle px-4 py-4" aria-labelledby="tasks-h">
+            <h3 id="tasks-h" className="mb-2 text-13 font-semibold text-fg">
+              Tasks
+            </h3>
+            <Switch
+              label="Tasks"
+              description="Show a task list in this chat. Everyone in the channel can add and update tasks. Turning it off hides them; nothing is deleted."
+              checked={tasksEnabledOf(c)}
+              disabled={setTasks.isPending}
+              onCheckedChange={(on) =>
+                setTasks.mutate(on, { onError: (e) => toast.error(on ? "Couldn't turn on Tasks" : "Couldn't turn off Tasks", { description: errorMessage(e) }) })
+              }
+            />
+          </section>
+        )}
 
         <section className="px-4 py-4" aria-labelledby="members-h">
           <div className="mb-2 flex items-center justify-between">

@@ -1,13 +1,19 @@
 "use client";
 
-import { Bell, BellOff, ChevronLeft, CircleAlert, FolderOpen, Forward, Hash, Info, Lock, MoreHorizontal, RotateCw, Users, WifiOff } from "lucide-react";
+import { Bell, BellOff, ChevronLeft, CircleAlert, FolderOpen, Forward, Hash, Info, ListChecks, Lock, MoreHorizontal, RotateCw, Users, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage, isApiError } from "@/lib/api/client";
 import { useConversations } from "@/lib/api/hooks";
 import type { Conversation, Message } from "@/lib/api/types";
+import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/lib/workspace";
+import { useStoredState } from "@/lib/hooks/use-stored-state";
+import { tasksEnabledOf } from "../spaces-chat-contract";
+import { canToggleChatTasks } from "./chat-tasks";
+import { useSetChatTasks } from "./chat-tasks-api";
+import { ChatTasksPanel } from "./chat-tasks-panel";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 import { EmptyState } from "@/ui/empty-state";
@@ -49,6 +55,9 @@ function isMuted(c: Conversation) {
 
 function ConversationMenu({ c }: { c: Conversation }) {
   const mute = useMuteConversation();
+  const { role } = useWorkspace();
+  const setTasks = useSetChatTasks(c.id);
+  const tasksOn = tasksEnabledOf(c);
   const muted = isMuted(c);
   return (
     <DropdownMenu>
@@ -70,12 +79,24 @@ function ConversationMenu({ c }: { c: Conversation }) {
           {muted ? "Unmute notifications" : "Mute notifications"}
         </DropdownMenuItem>
         <PinMenuItem c={c} />
+        {canToggleChatTasks(role) && (
+          <DropdownMenuItem
+            onSelect={() =>
+              setTasks.mutate(!tasksOn, {
+                onError: (e) => toast.error(tasksOn ? "Couldn't hide tasks" : "Couldn't show tasks", { description: errorMessage(e) }),
+              })
+            }
+          >
+            <ListChecks aria-hidden />
+            {tasksOn ? "Hide the task list" : "Show a task list in this chat"}
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
 }
 
-function Header({ c, meId, onDetails, onFiles }: { c: Conversation; meId?: string; onDetails: () => void; onFiles: () => void }) {
+function Header({ c, meId, onDetails, onFiles, tasksOpen, onTasks }: { c: Conversation; meId?: string; onDetails: () => void; onFiles: () => void; tasksOpen: boolean; onTasks: () => void }) {
   const partner = c.kind === "dm" ? dmPartner(c, meId) : undefined;
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border-subtle px-2 sm:px-4">
@@ -113,6 +134,11 @@ function Header({ c, meId, onDetails, onFiles }: { c: Conversation; meId?: strin
       </div>
       <ConnectionNote />
       {c.is_member && <ConversationMenu c={c} />}
+      {c.is_member && tasksEnabledOf(c) && (
+        <Button size="sm" variant={tasksOpen ? "secondary" : "ghost"} aria-pressed={tasksOpen} onClick={onTasks}>
+          <ListChecks aria-hidden /> Tasks
+        </Button>
+      )}
       {c.is_member && (
         <IconButton label="Files in this conversation" onClick={onFiles}>
           <FolderOpen aria-hidden />
@@ -191,6 +217,8 @@ function Loaded({ c }: { c: Conversation }) {
   const meId = me?.user.id;
   const [details, setDetails] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
+  const [tasksOpen, setTasksOpen] = useStoredState<boolean>(`ahead-one.chat-tasks.${c.id}`, false);
+  const showTasks = tasksOpen && tasksEnabledOf(c) && c.is_member;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [atBottom, setAtBottom] = useState(true);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
@@ -296,7 +324,9 @@ function Loaded({ c }: { c: Conversation }) {
         composer.current?.addFiles([...e.dataTransfer.files]);
       }}
     >
-      <Header c={c} meId={meId} onDetails={() => setDetails(true)} onFiles={() => setFilesOpen(true)} />
+      <Header c={c} meId={meId} onDetails={() => setDetails(true)} onFiles={() => setFilesOpen(true)} tasksOpen={showTasks} onTasks={() => setTasksOpen((v) => !v)} />
+      <div className="flex min-h-0 flex-1">
+      <div className={cn("flex min-w-0 flex-1 flex-col", showTasks && "max-md:hidden")}>
       {c.is_member ? (
         <>
           <MessageList
@@ -352,6 +382,9 @@ function Loaded({ c }: { c: Conversation }) {
       ) : c.kind === "channel" && !c.is_private ? (
         <JoinPanel c={c} />
       ) : null}
+      </div>
+      {showTasks && <ChatTasksPanel c={c} people={candidates} onClose={() => setTasksOpen(false)} className="w-full shrink-0 md:w-[340px]" />}
+      </div>
       {selecting && (
         <SelectionBar
           count={selected.length}
