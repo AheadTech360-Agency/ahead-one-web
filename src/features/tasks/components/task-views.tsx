@@ -17,7 +17,7 @@ import { FiltersBar, ViewSwitcher, type ViewKind } from "./toolbar";
 /** View switcher, filters and the chosen view for a list or a whole project. */
 export function TaskViews({ data, onCreate }: { data: ScopeData; onCreate?: () => void }) {
   const { scope } = data;
-  const [view, setView] = useStoredState<ViewKind>(`ahead-one.view.${scope.kind}.${scope.id}`, "list");
+  const [view, setView] = useStoredState<ViewKind>(`ahead-one.view.${scope.kind}.${scope.id}`, "board");
   const filters = useTaskFilters();
   const { query: tq, tasks } = useScopeTasks(scope, filters.query, view !== "list");
   const manualOrder = filters.state.sort === "position";

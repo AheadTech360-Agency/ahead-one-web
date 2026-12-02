@@ -4,7 +4,8 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCorners,
   useDroppable,
   useSensor,
@@ -44,6 +45,9 @@ import { useTaskLink } from "../lib/use-task-filters";
 
 type Columns = Record<string, string[]>;
 
+/** When a drag last ended, so the click that can follow a drop does not open the task. */
+const lastDragEnd = { current: 0 };
+
 export function BoardView({ data, tasks, manualOrder }: { data: ScopeData; tasks: Task[]; manualOrder: boolean }) {
   const { groups, statusById, access } = data;
   const update = useUpdateTask();
@@ -61,8 +65,11 @@ export function BoardView({ data, tasks, manualOrder }: { data: ScopeData; tasks
   const [drag, setDrag] = useState<{ id: string; from: string; cols: Columns } | null>(null);
   const columns = drag?.cols ?? derived;
 
+  // Mouse: a short drag picks a card up, a plain click still opens it. Touch: press and hold, so scrolling
+  // the board with a finger keeps working. Keyboard: Space, arrows, Space.
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
@@ -93,6 +100,7 @@ export function BoardView({ data, tasks, manualOrder }: { data: ScopeData; tasks
 
   function onDragEnd(e: DragEndEvent) {
     const d = drag;
+    lastDragEnd.current = Date.now();
     setDrag(null);
     if (!d || !e.over) return;
     const task = byId.get(d.id);
@@ -267,7 +275,7 @@ function SortableCard({ task, data }: { task: Task; data: ScopeData }) {
       className={cn(
         "rounded-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
         isDragging && "opacity-40",
-        canDrag && "touch-manipulation",
+        canDrag && "cursor-grab touch-manipulation select-none",
       )}
     >
       <CardBody task={task} data={data} />
@@ -296,10 +304,13 @@ function CardBody({ task, data, overlay }: { task: Task; data: ScopeData; overla
         href={link.href(task.id)}
         scroll={false}
         tabIndex={-1}
+        draggable={false}
         {...intent(() => pf.task(task.id))}
-        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          if (Date.now() - lastDragEnd.current < 250) e.preventDefault();
+        }}
         className={cn(
-          "line-clamp-3 font-medium leading-5 decoration-fg-faint hover:underline",
+          "line-clamp-3 select-none font-medium leading-5 decoration-fg-faint hover:underline",
           done ? "text-fg-muted" : "text-fg",
         )}
       >
