@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { chatKeys, qk } from "@/lib/api/keys";
+import type { MessageExtras, ReplyPreview } from "@/features/messages/contract";
 import type {
   Conversation,
   Member,
@@ -98,12 +99,39 @@ const launchMessages: Message[] = [
   msg(C_LAUNCH, HANNAH, 8, "Happy to write the reply once we know."),
 ];
 
+/*
+ * Reply and forward fixtures. Shapes follow src/features/messages/contract.ts (the API fields that the
+ * generated types do not carry yet), so they are added with a cast.
+ */
+const quoteOf = (m: Message, extra: Partial<ReplyPreview> = {}): ReplyPreview => ({
+  id: m.id,
+  author: m.author,
+  body: m.body.slice(0, 200),
+  deleted: m.deleted,
+  attachment_name: m.attachments[0]?.filename ?? null,
+  ...extra,
+});
+const extras = (e: MessageExtras): Partial<Message> => e as Partial<Message>;
+launchMessages.push(
+  msg(C_LAUNCH, TOMAS, 7, "Great, I'll pick up the Safari redirect today.", extras({ reply_to: quoteOf(launchMessages[3]) })),
+  msg(C_LAUNCH, PRIYA, 6, "Thanks for the checklist.", extras({ reply_to: quoteOf(launchMessages[5]) })),
+  msg(C_LAUNCH, KENJI, 5, "Sorry, which message was that about?", extras({ reply_to: quoteOf(launchMessages[8], { body: "", deleted: true, attachment_name: null }) })),
+  msg(C_LAUNCH, DANIEL, 4, "Replying to something from last week.", extras({
+    reply_to: { id: "00000000-0000-7000-8000-00000000dead", author: HANNAH, body: "Older kickoff note that is not loaded here.", deleted: false, attachment_name: null },
+  })),
+  msg(C_LAUNCH, MAYA, 3, "Client confirmed the Thursday slot, see the thread below.", extras({ forwarded: true, forwarded_from: PRIYA })),
+  msg(C_LAUNCH, MAYA, 2, "Pricing summary for the Northwind renewal.", extras({ forwarded: true, forwarded_from: null })),
+);
+
 const dmMaya: Message[] = [
   msg(D_MAYA, MAYA, 180, "Do you have ten minutes before standup?"),
   msg(D_MAYA, ME, 175, "Yes, grabbing coffee. Call in 5?"),
   msg(D_MAYA, MAYA, 174, "Perfect"),
   msg(D_MAYA, ME, 20, "Sent you the revised estimate for the portal, take a look when you can."),
 ];
+
+/** The API's per-user `pinned_at` (not in the generated Conversation type yet). */
+const pin = (at: string): Partial<Conversation> => ({ pinned_at: at }) as Partial<Conversation>;
 
 function conv(id: string, kind: "dm" | "channel", rest: Partial<Conversation>): Conversation {
   return {
@@ -135,7 +163,7 @@ const conversations: Conversation[] = [
     unread_count: 3,
     last_read_message_id: launchMessages[7].id,
   }),
-  conv(D_MAYA, "dm", { members: [ME, MAYA], last_message: dmMaya.at(-1)!, last_read_message_id: dmMaya.at(-1)!.id }),
+  conv(D_MAYA, "dm", { members: [ME, MAYA], last_message: dmMaya.at(-1)!, last_read_message_id: dmMaya.at(-1)!.id, ...pin(at(30)) }),
   conv(D_DANIEL, "dm", {
     members: [ME, DANIEL],
     last_message: msg(D_DANIEL, DANIEL, 95, `Can you review the SOW before I send it? <@${ME.id}>`),
@@ -146,6 +174,7 @@ const conversations: Conversation[] = [
     is_private: true,
     member_count: 4,
     last_message: msg(C_DESIGN, PRIYA, 60 * 5, "New dashboard mocks are in Figma, comments welcome."),
+    ...pin(at(10)),
   }),
   conv(D_PRIYA, "dm", { members: [ME, PRIYA], last_message: msg(D_PRIYA, ME, 60 * 30, "Thanks, that fixed it.") }),
   conv(C_GENERAL, "channel", {

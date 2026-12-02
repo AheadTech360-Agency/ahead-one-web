@@ -70,6 +70,8 @@ type Props = {
   onCancel?: () => void;
   /** Up arrow in an empty composer: edit your last message. */
   onEditLast?: () => void;
+  /** Escape in the box (no mention list open): cancel a reply in progress. */
+  onEscape?: () => void;
   disabled?: boolean;
   autoFocus?: boolean;
 };
@@ -95,6 +97,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     onSubmit,
     onCancel,
     onEditLast,
+    onEscape,
     disabled,
     autoFocus,
   },
@@ -322,6 +325,11 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
       e.preventDefault();
       e.stopPropagation();
       onCancel?.();
+      return;
+    }
+    if (e.key === "Escape" && !isEdit && onEscape) {
+      e.preventDefault();
+      onEscape();
       return;
     }
     if (e.key === "ArrowUp" && !isEdit && text === "" && uploads.length === 0 && onEditLast) {

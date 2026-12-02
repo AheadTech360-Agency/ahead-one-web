@@ -1,12 +1,12 @@
 "use client";
 
-import { Bell, BellOff, ChevronLeft, CircleAlert, FolderOpen, Hash, Info, Lock, MoreHorizontal, RotateCw, Users, WifiOff } from "lucide-react";
+import { Bell, BellOff, ChevronLeft, CircleAlert, FolderOpen, Forward, Hash, Info, Lock, MoreHorizontal, RotateCw, Users, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage, isApiError } from "@/lib/api/client";
 import { useConversations } from "@/lib/api/hooks";
-import type { Conversation } from "@/lib/api/types";
+import type { Conversation, Message } from "@/lib/api/types";
 import { useWorkspace } from "@/lib/workspace";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
@@ -19,6 +19,11 @@ import { useChannelMembers, useConversation, useJoinChannel, useMarkRead, useMes
 import { shouldMarkRead } from "./receipts";
 import { ConversationFiles } from "@/features/files/conversation-files";
 import { ChannelDetails } from "./channel-details";
+import { MAX_FORWARD_MESSAGES } from "./contract";
+import { ForwardDialog } from "./forward-dialog";
+import { PinMenuItem } from "./pin-menu";
+import { ReplyBar } from "./reply-quote";
+import { inListOrder, replyPreviewOf, toggleSelected } from "./reply-forward";
 import { Composer, type ComposerHandle } from "./composer";
 import { conversationLabel, conversationName, dmPartner } from "./format";
 import { MessageList } from "./message-list";
@@ -64,6 +69,7 @@ function ConversationMenu({ c }: { c: Conversation }) {
           {muted ? <Bell aria-hidden /> : <BellOff aria-hidden />}
           {muted ? "Unmute notifications" : "Mute notifications"}
         </DropdownMenuItem>
+        <PinMenuItem c={c} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -132,6 +138,28 @@ function Header({ c, meId, onDetails, onFiles }: { c: Conversation; meId?: strin
   );
 }
 
+function SelectionBar({ count, onForward, onCancel }: { count: number; onForward: () => void; onCancel: () => void }) {
+  return (
+    <div
+      role="toolbar"
+      aria-label="Selected messages"
+      data-selection-bar
+      className="absolute inset-x-0 top-0 z-10 flex h-12 items-center gap-2 border-b border-border bg-surface-raised px-3 shadow-xs animate-in-fade sm:px-4"
+    >
+      <span className="text-14 font-semibold text-fg tabular" aria-live="polite">
+        {count} selected
+      </span>
+      <span className="flex-1" />
+      <Button size="sm" variant="primary" disabled={count === 0} onClick={onForward}>
+        <Forward aria-hidden /> Forward
+      </Button>
+      <Button size="sm" variant="ghost" onClick={onCancel}>
+        Cancel
+      </Button>
+    </div>
+  );
+}
+
 function JoinPanel({ c }: { c: Conversation }) {
   const join = useJoinChannel();
   return (
@@ -165,6 +193,9 @@ function Loaded({ c }: { c: Conversation }) {
   const [filesOpen, setFilesOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [atBottom, setAtBottom] = useState(true);
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [selected, setSelected] = useState<string[] | null>(null);
+  const [forwardOpen, setForwardOpen] = useState(false);
   const composer = useRef<ComposerHandle>(null);
   const send = useSendMessage(c.id);
   const markRead = useMarkRead();
@@ -182,6 +213,29 @@ function Loaded({ c }: { c: Conversation }) {
   const people = usePeople([...candidates, ...authors]);
 
   const newest = messages.data?.pages[0]?.items[0];
+  const orderedIds = useMemo(
+    () => (messages.data ? messages.data.pages.flatMap((p) => p.items.map((m) => m.id)).reverse() : []),
+    [messages.data],
+  );
+  const selecting = selected !== null;
+
+  function toggleSelect(id: string) {
+    setSelected((cur) => {
+      const r = toggleSelected(cur ?? [], id, MAX_FORWARD_MESSAGES);
+      if (r.limit) toast(`You can forward up to ${MAX_FORWARD_MESSAGES} messages at a time.`);
+      return r.next;
+    });
+  }
+
+  // Escape leaves selection mode (the forward dialog handles its own Escape first).
+  useEffect(() => {
+    if (!selecting || forwardOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape" && !e.defaultPrevented) setSelected(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selecting, forwardOpen]);
   const lastMine = useMemo(
     () => (messages.data?.pages ?? []).flatMap((p) => p.items).find((m) => m.author?.id === meId && !m.deleted),
     [messages.data, meId],
@@ -234,7 +288,7 @@ function Loaded({ c }: { c: Conversation }) {
 
   return (
     <div
-      className="flex h-full min-h-0 flex-col"
+      className="relative flex h-full min-h-0 flex-col"
       onDragOver={(e) => e.dataTransfer.types.includes("Files") && c.is_member && e.preventDefault()}
       onDrop={(e) => {
         if (!c.is_member || !e.dataTransfer.files.length) return;
@@ -258,9 +312,20 @@ function Loaded({ c }: { c: Conversation }) {
               if (!id) composer.current?.focus();
             }}
             onAtBottomChange={setAtBottom}
+            onReply={(m) => {
+              setReplyTo(m);
+              composer.current?.focus();
+            }}
+            selecting={selecting}
+            selected={selected ?? []}
+            onToggleSelect={toggleSelect}
+            onStartSelect={(id) => setSelected([id])}
           />
-          <div className="shrink-0 px-3 pb-3 sm:px-5">
+          <div className="shrink-0 px-3 pb-3 sm:px-5" hidden={selecting}>
             <TypingIndicator conversationId={c.id} />
+            {replyTo && (
+              <ReplyBar message={replyTo} people={people} meId={meId} onCancel={() => { setReplyTo(null); composer.current?.focus(); }} />
+            )}
             <Composer
               key={c.id}
               ref={composer}
@@ -271,8 +336,11 @@ function Loaded({ c }: { c: Conversation }) {
               placeholder={`Message ${conversationLabel(c, meId)}`}
               recordLabel={conversationLabel(c, meId)}
               onEditLast={lastMine ? () => setEditingId(lastMine.id) : undefined}
+              onEscape={replyTo ? () => setReplyTo(null) : undefined}
               onSubmit={(body, attachments) => {
-                void send.send(body, attachments).catch((e) =>
+                const quote = replyTo ? replyPreviewOf(replyTo) : undefined;
+                setReplyTo(null);
+                void send.send(body, attachments, quote).catch((e) =>
                   toast.error("Your message wasn't sent", {
                     description: `${errorMessage(e)} Use Retry on the message to send it again.`,
                   }),
@@ -284,6 +352,21 @@ function Loaded({ c }: { c: Conversation }) {
       ) : c.kind === "channel" && !c.is_private ? (
         <JoinPanel c={c} />
       ) : null}
+      {selecting && (
+        <SelectionBar
+          count={selected.length}
+          onForward={() => setForwardOpen(true)}
+          onCancel={() => setSelected(null)}
+        />
+      )}
+      {c.is_member && (
+        <ForwardDialog
+          open={forwardOpen}
+          onOpenChange={setForwardOpen}
+          messageIds={inListOrder(selected ?? [], orderedIds)}
+          onForwarded={() => setSelected(null)}
+        />
+      )}
       {c.is_member && <ConversationFiles c={c} open={filesOpen} onOpenChange={setFilesOpen} />}
       {c.kind === "channel" && <ChannelDetails c={c} open={details} onOpenChange={setDetails} />}
     </div>

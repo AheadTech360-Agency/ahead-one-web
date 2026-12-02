@@ -1,7 +1,7 @@
 "use client";
 
 import { isSameDay } from "date-fns";
-import { ArrowDown, Check, CircleAlert, Copy, Hash, Lock, Pencil, RotateCw, Trash2 } from "lucide-react";
+import { ArrowDown, CircleAlert, Copy, Hash, ListChecks, Lock, Pencil, Reply, RotateCw, Trash2 } from "lucide-react";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { errorMessage } from "@/lib/api/client";
 import type { Conversation, Message, ReadState, UserSummary } from "@/lib/api/types";
@@ -31,6 +31,8 @@ import {
   type People,
 } from "./format";
 import { Attachments, MessageText } from "./message-body";
+import { forwardedFrom, isForwarded, replyOf } from "./contract";
+import { ForwardedLabel, ReplyQuote } from "./reply-quote";
 import { usePendingMessages, type PendingMessage } from "./stores";
 
 type Row =
@@ -87,6 +89,13 @@ function MessageRow({
   onEditDone,
   receipt,
   belowReceipt,
+  onReply,
+  onStartSelect,
+  selecting,
+  selected,
+  onToggleSelect,
+  flash,
+  onJump,
 }: {
   m: Message;
   /** Arrived while the conversation was open: fade in. */
@@ -102,7 +111,17 @@ function MessageRow({
   receipt?: React.ReactNode;
   /** Channel "Seen by N", under the sender's latest message. */
   belowReceipt?: React.ReactNode;
+  onReply: () => void;
+  onStartSelect: () => void;
+  /** Selection mode: a checkbox on each message, clicks toggle. */
+  selecting: boolean;
+  selected: boolean;
+  onToggleSelect: () => void;
+  /** Briefly highlighted after a jump from a quote. */
+  flash: boolean;
+  onJump: (id: string) => void;
 }) {
+  const reply = replyOf(m);
   const mine = Boolean(meId && m.author?.id === meId);
   const edit = useEditMessage();
   const del = useDeleteMessage();
@@ -113,13 +132,38 @@ function MessageRow({
   return (
     <div
       data-message-id={m.id}
+      data-selected={selecting ? selected : undefined}
+      data-flash={flash || undefined}
+      onClick={selecting && !m.deleted ? onToggleSelect : undefined}
       className={cn(
-        "group/row relative flex gap-3 px-4 sm:px-5",
+        "group/row relative flex gap-3 px-4 transition-colors duration-500 sm:px-5",
         grouped ? "py-0.5" : "pb-0.5 pt-2",
         fresh && "animate-in-fade",
-        editing ? "bg-accent-subtle/50" : mentionsMe ? "bg-warning-subtle/60" : "hover:bg-hover focus-within:bg-hover",
+        selecting && !m.deleted && "cursor-pointer",
+        flash
+          ? "bg-accent-subtle"
+          : selecting && selected
+            ? "bg-accent-subtle/60"
+            : editing
+              ? "bg-accent-subtle/50"
+              : mentionsMe
+                ? "bg-warning-subtle/60"
+                : "hover:bg-hover focus-within:bg-hover",
       )}
     >
+      {selecting && (
+        <span className="mt-1 flex size-5 shrink-0 items-start pt-0.5" onClick={(e) => e.stopPropagation()}>
+          {!m.deleted && (
+            <input
+              type="checkbox"
+              checked={selected}
+              onChange={onToggleSelect}
+              aria-label={`Select message from ${displayName(m.author)}`}
+              className="size-4 cursor-pointer accent-accent"
+            />
+          )}
+        </span>
+      )}
       <Gutter author={m.author} grouped={grouped} at={m.created_at} />
       <div className="min-w-0 flex-1">
         {!grouped && <Header author={m.author} at={m.created_at} meId={meId} />}
@@ -154,6 +198,8 @@ function MessageRow({
           </div>
         ) : (
           <>
+            {isForwarded(m) && <ForwardedLabel from={forwardedFrom(m)} />}
+            {reply && <ReplyQuote reply={reply} people={people} onJump={onJump} />}
             {m.body && (
               <MessageText body={m.body} people={people} meId={meId} edited={Boolean(m.edited_at)} className="text-14 leading-[22px] text-fg" />
             )}
@@ -164,13 +210,16 @@ function MessageRow({
       </div>
       {receipt && !m.deleted && !editing && <span className="mt-1.5 shrink-0 self-end pb-0.5 group-hover/row:invisible">{receipt}</span>}
 
-      {!m.deleted && !editing && (
+      {!m.deleted && !editing && !selecting && (
         <div
           className={cn(
             "absolute -top-3.5 right-4 flex items-center gap-px rounded-sm border border-border bg-surface-raised p-0.5 shadow-xs",
             "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 [@media(hover:none)]:hidden",
           )}
         >
+          <IconButton label="Reply" size="sm" className="size-6" onClick={onReply}>
+            <Reply aria-hidden />
+          </IconButton>
           {m.body && (
             <IconButton
               label="Copy text"
@@ -186,6 +235,9 @@ function MessageRow({
               <Copy aria-hidden />
             </IconButton>
           )}
+          <IconButton label="Select messages" size="sm" className="size-6" onClick={onStartSelect}>
+            <ListChecks aria-hidden />
+          </IconButton>
           {mine && (
             <>
               <IconButton label="Edit message" size="sm" className="size-6" onClick={onEdit}>
@@ -224,6 +276,7 @@ function PendingRow({
   meId,
   onRetry,
   onDiscard,
+  onJump,
 }: {
   p: PendingMessage;
   grouped: boolean;
@@ -232,6 +285,7 @@ function PendingRow({
   meId?: string;
   onRetry: () => void;
   onDiscard: () => void;
+  onJump: (id: string) => void;
 }) {
   const failed = p.status === "failed";
   return (
@@ -240,6 +294,7 @@ function PendingRow({
       <div className="min-w-0 flex-1">
         {!grouped && <Header author={author ?? null} at={p.createdAt} meId={meId} />}
         <div className={cn(!failed && "opacity-60")}>
+          {p.replyTo && <ReplyQuote reply={p.replyTo} people={people} onJump={onJump} />}
           {p.body && <MessageText body={p.body} people={people} meId={meId} className="text-14 leading-[22px] text-fg" />}
           <Attachments items={p.attachments} />
         </div>
@@ -343,6 +398,11 @@ export function MessageList({
   editingId,
   setEditingId,
   onAtBottomChange,
+  onReply,
+  selecting,
+  selected,
+  onToggleSelect,
+  onStartSelect,
 }: {
   conversation: Conversation;
   meId?: string;
@@ -353,6 +413,11 @@ export function MessageList({
   editingId: string | null;
   setEditingId: (id: string | null) => void;
   onAtBottomChange: (atBottom: boolean) => void;
+  onReply: (m: Message) => void;
+  selecting: boolean;
+  selected: string[];
+  onToggleSelect: (id: string) => void;
+  onStartSelect: (id: string) => void;
 }) {
   const q = useMessages(conversation.id);
   const pending = usePendingMessages(conversation.id);
@@ -384,6 +449,23 @@ export function MessageList({
   }, [messages, pending, me]);
 
   const newest = messages.at(-1);
+
+  // Jump to the original of a reply: scroll to it and flash it. Only messages already loaded can be found.
+  const [flashId, setFlashId] = useState<string | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (flashTimer.current && clearTimeout(flashTimer.current)), []);
+  function jumpTo(id: string) {
+    const el = scroller.current?.querySelector<HTMLElement>(`[data-message-id="${id}"]`);
+    if (!el) {
+      toast("That message is further back. Scroll up to load older messages, then try again.");
+      return;
+    }
+    const calm = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+    setFlashId(id);
+    if (flashTimer.current) clearTimeout(flashTimer.current);
+    flashTimer.current = setTimeout(() => setFlashId(null), 1800);
+  }
 
   // Day separators and the one "New" divider, worked out ahead of render.
   const decorated = useMemo(() => {
@@ -516,6 +598,13 @@ export function MessageList({
                       ) : undefined
                     }
                     belowReceipt={r.m.id === latestMineId && conversation.kind === "channel" ? <SeenBy readers={readers} /> : undefined}
+                    onReply={() => onReply(r.m)}
+                    onStartSelect={() => onStartSelect(r.m.id)}
+                    selecting={selecting}
+                    selected={selected.includes(r.m.id)}
+                    onToggleSelect={() => onToggleSelect(r.m.id)}
+                    flash={flashId === r.m.id}
+                    onJump={jumpTo}
                   />
                 ) : (
                   <PendingRow
@@ -526,6 +615,7 @@ export function MessageList({
                     meId={meId}
                     onRetry={() => void send.retry(r.p.tempId).catch(() => undefined)}
                     onDiscard={() => send.discard(r.p.tempId)}
+                    onJump={jumpTo}
                   />
                 )}
               </Fragment>
