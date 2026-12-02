@@ -14,7 +14,7 @@ import { useTaskLink } from "../lib/use-task-filters";
 import { activitySentence } from "./activity";
 
 /** A task from My Tasks or the dashboard: status dot, title, where it lives, when it's due. */
-export function MyTaskRow({ item, card = false }: { item: MyTask; card?: boolean }) {
+export function MyTaskRow({ item, card = false, onOpen }: { item: MyTask; card?: boolean; onOpen?: () => void }) {
   const link = useTaskLink();
   const pf = usePrefetchers();
   const { ids } = usePersonal();
@@ -26,6 +26,7 @@ export function MyTaskRow({ item, card = false }: { item: MyTask; card?: boolean
       <Link
         href={link.href(t.id)}
         scroll={false}
+        onClick={onOpen}
         {...intent(() => pf.task(t.id))}
         className={cn(
           "group/r flex min-h-12 items-center gap-3 px-3 py-2 outline-none transition-colors duration-[var(--dur-fast)]",

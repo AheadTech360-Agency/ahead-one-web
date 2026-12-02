@@ -13,6 +13,7 @@ import { EmptyState } from "@/ui/empty-state";
 import { Tooltip } from "@/ui/tooltip";
 import type { ClientSummary, Timeline, TimelineTask } from "@/lib/api/types";
 import { activityVerb, ago, percent, TIMELINE_KEYS, TIMELINE_LABEL, type TimelineKey } from "../lib/logic";
+import type { ListHandlers } from "../lib/task-lists";
 import { ClientDot } from "./primitives";
 
 const noopSub = () => () => {};
@@ -24,9 +25,25 @@ function useNow(): Date | null {
 
 /* ---------- Workload: who is assigned what ---------- */
 
+/** A number that opens the list behind it. Zero stays plain text: there is nothing to show. */
+function Count({ n, label, onOpen, className }: { n: number; label: string; onOpen: (() => void) | undefined; className?: string }) {
+  if (!onOpen || n === 0) return <span className={className}>{n}</span>;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={label}
+      className={cn("relative z-10 -my-1 -mr-1 rounded-xs px-1 py-1 text-right underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring", className)}
+    >
+      {n}
+    </button>
+  );
+}
+
+
 const col = "grid grid-cols-[minmax(0,1fr)_52px_64px_52px] items-center gap-2 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_52px_64px_52px] sm:gap-3";
 
-export function WorkloadPanel({ rows, unassigned, className }: { rows: TeamWorkloadRow[]; unassigned: number; className?: string }) {
+export function WorkloadPanel({ rows, unassigned, className, lists }: { rows: TeamWorkloadRow[]; unassigned: number; className?: string; lists?: ListHandlers }) {
   const sorted = useMemo(() => [...rows].sort((a, b) => b.open - a.open || b.overdue - a.overdue), [rows]);
   const max = Math.max(1, unassigned, ...sorted.map((r) => r.open));
   return (
@@ -55,7 +72,15 @@ export function WorkloadPanel({ rows, unassigned, className }: { rows: TeamWorkl
               const name = r.user.full_name || r.user.email;
               const onTime = Math.max(0, r.open - r.overdue);
               return (
-                <li key={r.user.id} role="row" className={cn(col, "border-b border-border-subtle px-4 py-2.5 last:border-b-0 hover:bg-hover")}>
+                <li key={r.user.id} role="row" className={cn(col, "relative border-b border-border-subtle px-4 py-2.5 last:border-b-0 hover:bg-hover")}>
+                  {lists && (
+                    <button
+                      type="button"
+                      onClick={() => lists.person(r.user, "open")}
+                      aria-label={`${name}: ${r.open} open tasks. Open the full list`}
+                      className="absolute inset-0 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                    />
+                  )}
                   <span role="cell" className="flex min-w-0 items-center gap-2.5">
                     <Avatar user={r.user} size="sm" decorative />
                     <span className="truncate text-13 font-medium text-fg">{name}</span>
@@ -67,18 +92,26 @@ export function WorkloadPanel({ rows, unassigned, className }: { rows: TeamWorkl
                     </span>
                   </span>
                   <span role="cell" className={cn("text-right text-13 tabular", r.open ? "font-medium text-fg" : "text-fg-faint")}>
-                    {r.open}
+                    <Count n={r.open} label={`${name}: ${r.open} open tasks. Open the full list`} onOpen={lists && (() => lists.person(r.user, "open"))} />
                   </span>
                   <span role="cell" className={cn("text-right text-13 tabular", r.overdue ? "font-medium text-danger-text" : "text-fg-faint")}>
-                    {r.overdue}
+                    <Count n={r.overdue} label={`${name}: ${r.overdue} overdue tasks. Open the list`} onOpen={lists && (() => lists.person(r.user, "overdue"))} />
                   </span>
                   <span role="cell" className={cn("text-right text-13 tabular", r.done_7d ? "text-success-text" : "text-fg-faint")}>
-                    {r.done_7d}
+                    <Count n={r.done_7d} label={`${name}: ${r.done_7d} completed this week. Open the list`} onOpen={lists && (() => lists.person(r.user, "done"))} />
                   </span>
                 </li>
               );
             })}
-            <li role="row" className={cn(col, "border-t border-border bg-surface-sunken px-4 py-2.5")}>
+            <li role="row" className={cn(col, "relative border-t border-border bg-surface-sunken px-4 py-2.5")}>
+              {lists && unassigned > 0 && (
+                <button
+                  type="button"
+                  onClick={() => lists.unassigned()}
+                  aria-label={`Unassigned: ${unassigned} open tasks. Open the full list`}
+                  className="absolute inset-0 outline-none hover:bg-hover/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                />
+              )}
               <span role="cell" className="flex min-w-0 items-center gap-2.5">
                 <span aria-hidden className="inline-flex size-6 items-center justify-center rounded-full border border-dashed border-border-strong text-fg-faint">
                   ?
@@ -204,7 +237,7 @@ export function AvatarStack({ users, max = 3 }: { users: UserSummary[]; max?: nu
 
 /* ---------- Projects ---------- */
 
-export function ProjectsPanel({ rows, className }: { rows: TeamProjectRow[]; className?: string }) {
+export function ProjectsPanel({ rows, className, lists }: { rows: TeamProjectRow[]; className?: string; lists?: ListHandlers }) {
   const sorted = useMemo(() => [...rows].sort((a, b) => b.overdue - a.overdue || b.open - a.open), [rows]);
   if (!sorted.length) return <EmptyState compact icon={FolderKanban} title="No active projects" description="Projects in scope show here with their progress." className={className} />;
   return (
@@ -213,29 +246,45 @@ export function ProjectsPanel({ rows, className }: { rows: TeamProjectRow[]; cla
         // Progress of what is still moving: finished this week against finished plus open.
         const pct = percent(p.done_7d, p.done_7d + p.open);
         return (
-          <li key={p.project_id} className="border-b border-border-subtle last:border-b-0">
-            <Link href={`/p/${p.project_id}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3 outline-none hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_132px]">
+          <li key={p.project_id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center border-b border-border-subtle last:border-b-0 hover:bg-hover">
+            <Link
+              href={`/p/${p.project_id}`}
+              className="grid min-w-0 items-center gap-x-4 gap-y-1.5 px-4 py-3 outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]"
+            >
               <span className="flex min-w-0 items-center gap-2">
                 <ClientDot color={p.color} />
                 <span className="truncate text-13 font-medium text-fg">{p.name}</span>
               </span>
-              <span className="order-3 col-span-2 flex items-center gap-2 sm:order-none sm:col-span-1">
+              <span className="flex items-center gap-2">
                 <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-active" aria-hidden>
                   <span className="block h-full rounded-full bg-chart-2" style={{ width: `${pct}%` }} />
                 </span>
                 <span className="w-9 text-right text-12 text-fg-muted tabular">{pct}%</span>
               </span>
-              <span className="flex items-center justify-end gap-3 text-12 tabular text-fg-muted">
-                <span>
-                  <b className="font-medium text-fg">{p.open}</b> open
-                </span>
-                <span className={p.overdue ? "font-medium text-danger-text" : "text-fg-faint"}>{p.overdue} late</span>
-              </span>
             </Link>
+            <span className="flex items-center justify-end gap-3 pr-4 text-12 tabular text-fg-muted">
+              <ProjectCount n={p.open} word="open" onOpen={lists && (() => lists.project({ id: p.project_id, name: p.name }, "open"))} label={`${p.name}: ${p.open} open tasks. Open the list`} />
+              <ProjectCount n={p.overdue} word="late" late onOpen={lists && (() => lists.project({ id: p.project_id, name: p.name }, "overdue"))} label={`${p.name}: ${p.overdue} overdue tasks. Open the list`} />
+            </span>
           </li>
         );
       })}
     </ul>
+  );
+}
+
+function ProjectCount({ n, word, late, onOpen, label }: { n: number; word: string; late?: boolean; onOpen: (() => void) | undefined; label: string }) {
+  const tone = late ? (n ? "font-medium text-danger-text" : "text-fg-faint") : "text-fg-muted";
+  const inner = (
+    <>
+      {late ? n : <b className="font-medium text-fg">{n}</b>} {word}
+    </>
+  );
+  if (!onOpen || n === 0) return <span className={tone}>{inner}</span>;
+  return (
+    <button type="button" onClick={onOpen} aria-label={label} className={cn("rounded-xs px-1 py-1 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring", tone)}>
+      {inner}
+    </button>
   );
 }
 

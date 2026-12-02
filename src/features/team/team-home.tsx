@@ -3,7 +3,7 @@
 import { CircleAlert, FolderKanban, Layers, Plus } from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useShell } from "@/components/shell/shell-context";
 import { FilesSummaryStrip } from "./components/files-strip";
 import { TaskSlideOver } from "@/features/tasks/components/task-slide-over";
@@ -18,10 +18,12 @@ import { ClientCards, ClientPicker, ClientStrip, ViewSwitch } from "./components
 import { ProjectPicker, ProjectStrip, ScopeSwitch, type ClientScope } from "./components/projects";
 import { KpiStrip, KpiTiles } from "./components/kpis";
 import { OwnerBlock } from "./components/owner-block";
+import { TaskListDialog } from "./components/task-list-dialog";
 import { DeltaChip, Legend, Panel } from "./components/primitives";
 import { TeamSkeleton } from "./components/skeletons";
 import { ActivityPanel, ProjectsPanel, TimelinePanel, WorkloadPanel } from "./components/work-panels";
 import type { ClientSummary, TeamDashboard } from "@/lib/api/types";
+import { kpiSpec, personSpec, projectSpec, unassignedSpec, type DashboardScope, type ListHandlers, type TaskListSpec } from "./lib/task-lists";
 import {
   canSeeTeamDashboard,
   dashboardKind,
@@ -121,6 +123,24 @@ export function TeamHome() {
   const exec = kind === "executive";
   const noClients = clients !== undefined && clients.length === 0;
 
+  // Every number below opens the complete list behind it, for what the dashboard is looking at right now.
+  const [openList, setOpenList] = useState<TaskListSpec | null>(null);
+  const scope = useMemo<DashboardScope>(() => {
+    if (level === "project" && projectId) return { projectId, label: project?.name ?? d?.scope?.project_name ?? "this project" };
+    if (level === "client") return { projectIds: new Set(projects.map((p) => p.project_id)), label: client?.name ?? d?.scope?.space_name ?? undefined };
+    return {};
+  }, [level, projectId, project, projects, client, d]);
+  const lists = useMemo<ListHandlers>(
+    () => ({
+      kpi: (k) => setOpenList(kpiSpec(k, scope, new Date())),
+      person: (u, k) => setOpenList(personSpec(u, k, scope, new Date())),
+      unassigned: () => setOpenList(unassignedSpec(scope, new Date())),
+      project: (p, k) => setOpenList(projectSpec(p, k, new Date())),
+      projects: () => document.getElementById(exec ? "exec-projects" : "ops-projects")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    }),
+    [scope, exec],
+  );
+
   return (
     <div className="mx-auto w-full max-w-[1280px] px-4 pb-16 pt-4 sm:px-6 md:pt-8">
       <Header
@@ -164,10 +184,11 @@ export function TeamHome() {
             {clientId && projects.length === 0 ? (
               <EmptyState compact icon={FolderKanban} title="No projects in this client" description="Create a project in this space and it shows here." />
             ) : null}
-            {exec ? <Executive d={d} mode={mode} level={level} onOpen={go} /> : <Operations d={d} level={level} />}
+            {exec ? <Executive d={d} mode={mode} level={level} onOpen={go} lists={lists} /> : <Operations d={d} level={level} lists={lists} />}
           </>
         ) : null}
       </div>
+      <TaskListDialog spec={openList} onClose={() => setOpenList(null)} />
       <TaskSlideOver />
     </div>
   );
@@ -278,19 +299,19 @@ function Header({
 
 /* ---------- Arrangements ---------- */
 
-function Operations({ d, level }: { d: TeamDashboard; level: "complete" | "client" | "project" }) {
+function Operations({ d, level, lists }: { d: TeamDashboard; level: "complete" | "client" | "project"; lists: ListHandlers }) {
   const scoped = level !== "complete";
   return (
     <>
-      <KpiStrip totals={d.totals} scoped={scoped} what={level === "project" ? "project" : "client"} />
+      <KpiStrip totals={d.totals} scoped={scoped} what={level === "project" ? "project" : "client"} lists={lists} />
       <div className="grid items-start gap-4 lg:grid-cols-12">
         <div className="flex flex-col gap-4 lg:col-span-7">
           <Panel title="Who is assigned what" count={d.workload.length} aside={<WorkloadLegend />} id="ops-workload">
-            <WorkloadPanel rows={d.workload} unassigned={d.unassigned_open} />
+            <WorkloadPanel rows={d.workload} unassigned={d.unassigned_open} lists={lists} />
           </Panel>
           {level !== "project" && (
             <Panel title="Projects" count={d.projects.length} id="ops-projects">
-              <ProjectsPanel rows={d.projects} />
+              <ProjectsPanel rows={d.projects} lists={lists} />
             </Panel>
           )}
           <Panel title="Recent activity" id="ops-activity">
@@ -317,7 +338,7 @@ function WorkloadLegend() {
   return <Legend items={[{ label: "On time", className: "bg-chart-1" }, { label: "Overdue", className: "bg-chart-3" }]} />;
 }
 
-function Executive({ d, mode, level, onOpen }: { d: TeamDashboard; mode: "complete" | "client"; level: "complete" | "client" | "project"; onOpen: (id: string) => void }) {
+function Executive({ d, mode, level, onOpen, lists }: { d: TeamDashboard; mode: "complete" | "client"; level: "complete" | "client" | "project"; onOpen: (id: string) => void; lists: ListHandlers }) {
   const delta = weekDelta(d.totals.completed_7d, d.totals.completed_prev_7d);
   const total14 = d.completed_by_day.reduce((n, x) => n + x.count, 0);
   return (
@@ -343,7 +364,7 @@ function Executive({ d, mode, level, onOpen }: { d: TeamDashboard; mode: "comple
             <TrendHero data={d.completed_by_day} height={150} hero />
           </div>
         </section>
-        <KpiTiles totals={d.totals} scoped={mode === "client"} what={level === "project" ? "project" : "client"} className="lg:col-span-4" />
+        <KpiTiles totals={d.totals} scoped={mode === "client"} what={level === "project" ? "project" : "client"} className="lg:col-span-4" lists={lists} />
       </div>
 
       {mode === "complete" && (
@@ -357,11 +378,11 @@ function Executive({ d, mode, level, onOpen }: { d: TeamDashboard; mode: "comple
       <div className="grid items-start gap-4 lg:grid-cols-12">
         <div className="flex flex-col gap-4 lg:col-span-7">
           <Panel title="Who is assigned what" count={d.workload.length} aside={<WorkloadLegend />} id="exec-workload">
-            <WorkloadPanel rows={d.workload} unassigned={d.unassigned_open} />
+            <WorkloadPanel rows={d.workload} unassigned={d.unassigned_open} lists={lists} />
           </Panel>
           {level !== "project" && (
             <Panel title="Projects" count={d.projects.length} id="exec-projects">
-              <ProjectsPanel rows={d.projects} />
+              <ProjectsPanel rows={d.projects} lists={lists} />
             </Panel>
           )}
         </div>
