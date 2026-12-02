@@ -12,12 +12,10 @@ import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
 import { downloadFile, useFileSharing } from "./api";
 import { copyFileLink } from "./copy-link";
-import { MediaPlayer } from "./media-player";
+import { FileViewer } from "./viewer/file-viewer";
 import { RecordingMeta, VisibilityBadge } from "./parts";
 import { ShareDialog } from "./share-dialog";
 import { visibilityLabel } from "@/lib/files/sharing";
-
-const previewable = (mime: string) => mime.startsWith("video/") || mime.startsWith("audio/") || mime.startsWith("image/");
 
 /** One file on its own page: what a copied link opens. */
 export function FilePage() {
@@ -62,7 +60,7 @@ export function FilePage() {
   }
   const a = q.data;
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-6">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="min-w-0 flex-1 truncate text-18 font-semibold text-fg" title={a.filename}>
           {a.filename}
@@ -79,13 +77,7 @@ export function FilePage() {
           <Download aria-hidden /> Download
         </Button>
       </div>
-      {previewable(a.mime) ? (
-        <MediaPlayer a={a} />
-      ) : (
-        <p className="rounded-md border border-border bg-surface px-4 py-6 text-14 text-fg-muted">
-          This type of file can&apos;t be previewed here. Use Download to open it.
-        </p>
-      )}
+      <FileViewer a={a} />
       <p className="flex flex-wrap items-center gap-x-3 text-12 text-fg-muted tabular">
         <span>{formatBytes(a.size_bytes)}</span>
         {a.uploader && <span>Uploaded by {a.uploader.full_name || a.uploader.email}</span>}

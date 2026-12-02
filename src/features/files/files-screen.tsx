@@ -42,7 +42,6 @@ export function FilesScreen() {
   const members = useMembers(workspaceId);
   const summary = useFilesSummary(workspaceId);
   const files = useFiles(workspaceId, filters);
-  const { actions, dialogs } = useFileActions();
 
   const update = (patch: Partial<FileFilters>) => router.replace(`${pathname}${paramsFromFilters({ ...filters, ...patch })}`, { scroll: false });
 
@@ -63,6 +62,7 @@ export function FilesScreen() {
   }
 
   const items = useMemo(() => (files.data?.pages ?? []).flat(), [files.data]);
+  const { actions, dialogs } = useFileActions(items);
   const recordings = filters.source === "recordings";
   const cards = recordings || view === "grid";
   const active = hasActiveFilters(filters);

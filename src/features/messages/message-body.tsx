@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Download, Maximize2, Play, FileArchive, FileSpreadsheet, FileText, FileVideo, File as FileIcon, ImageOff } from "lucide-react";
+import { Copy, Download, Eye, Maximize2, Play, FileArchive, FileSpreadsheet, FileText, FileVideo, File as FileIcon, ImageOff } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { errorMessage } from "@/lib/api/client";
 import type { Attachment } from "@/lib/api/types";
@@ -9,7 +9,9 @@ import { asVoice, VOICE_ENABLED } from "@/features/voice/contract";
 import { VoiceBubble } from "@/features/voice/voice-bubble";
 import { cn } from "@/lib/utils";
 import { toast } from "@/ui/toaster";
-import { MediaPlayer, PlayerDialog } from "@/features/files/media-player";
+import { MediaPlayer } from "@/features/files/media-player";
+import { useFileViewer } from "@/features/files/viewer/file-viewer";
+import { canPreview } from "@/features/files/viewer/kind";
 import { copyFileLink } from "@/features/files/copy-link";
 import { RecordingMeta } from "@/features/files/parts";
 import { fetchAttachmentUrl, useAttachmentUrl } from "./api";
@@ -190,17 +192,16 @@ function useNearView<T extends Element>() {
   return [ref, near] as const;
 }
 
-function ImagePreview({ a }: { a: Attachment }) {
+function ImagePreview({ a, onOpen }: { a: Attachment; onOpen: () => void }) {
   const [ref, near] = useNearView<HTMLButtonElement>();
   const q = useAttachmentUrl(a.id, near);
   const [failed, setFailed] = useState(false);
-  const [viewing, setViewing] = useState(false);
   return (
     <>
     <button
       ref={ref}
       type="button"
-      onClick={() => setViewing(true)}
+      onClick={onOpen}
       aria-label={`View ${a.filename}`}
       title={a.filename}
       className="group/img relative block h-48 w-72 max-w-full overflow-hidden rounded-md border border-border bg-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -225,28 +226,45 @@ function ImagePreview({ a }: { a: Attachment }) {
         <Maximize2 className="size-3.5 shrink-0" aria-hidden />
       </span>
     </button>
-    {viewing ? <PlayerDialog a={a} onOpenChange={(o) => !o && setViewing(false)} /> : null}
     </>
   );
 }
 
-function FileCard({ a }: { a: Attachment }) {
+/** A document chip. Types the viewer can draw (PDF, text, CSV, JSON, Markdown, code) open in the viewer; the rest download. */
+function FileCard({ a, onPreview }: { a: Attachment; onPreview: () => void }) {
+  const preview = canPreview(a.mime, a.filename);
   return (
-    <button
-      type="button"
-      onClick={() => void download(a)}
-      className="group/file flex h-12 w-72 max-w-full items-center gap-2.5 rounded-md border border-border bg-surface px-2.5 text-left hover:border-border-strong hover:bg-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
-      <span className="flex size-6 shrink-0 items-center justify-center text-fg-muted">
-        <FileTypeIcon mime={a.mime} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-13 font-medium text-fg">{a.filename}</span>
-        <span className="block text-11 text-fg-faint tabular">{formatBytes(a.size_bytes)}</span>
-      </span>
-      <Download className="size-4 shrink-0 text-fg-faint group-hover/file:text-fg" aria-hidden />
-      <span className="sr-only">Download</span>
-    </button>
+    <div className="group/file flex h-12 w-72 max-w-full items-center rounded-md border border-border bg-surface text-left hover:border-border-strong hover:bg-surface-sunken">
+      <button
+        type="button"
+        onClick={() => (preview ? onPreview() : void download(a))}
+        aria-label={`${preview ? "Preview" : "Download"} ${a.filename}`}
+        title={`${preview ? "Preview" : "Download"} ${a.filename}`}
+        className="flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-md pl-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <span className="flex size-6 shrink-0 items-center justify-center text-fg-muted">
+          <FileTypeIcon mime={a.mime} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-13 font-medium text-fg">{a.filename}</span>
+          <span className="block text-11 text-fg-faint tabular">{formatBytes(a.size_bytes)}</span>
+        </span>
+        {preview && <Eye className="size-4 shrink-0 text-fg-faint group-hover/file:text-fg" aria-hidden />}
+      </button>
+      {preview ? (
+        <button
+          type="button"
+          onClick={() => void download(a)}
+          aria-label={`Download ${a.filename}`}
+          title={`Download ${a.filename}`}
+          className="mr-1 inline-flex size-8 shrink-0 items-center justify-center rounded-sm text-fg-faint hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <Download className="size-4" aria-hidden />
+        </button>
+      ) : (
+        <Download className="mr-2.5 size-4 shrink-0 text-fg-faint group-hover/file:text-fg" aria-hidden />
+      )}
+    </div>
   );
 }
 
@@ -301,6 +319,7 @@ function MediaCard({ a }: { a: Attachment }) {
 
 export function Attachments({ items }: { items: Attachment[] }) {
   const { me } = useWorkspace();
+  const viewer = useFileViewer();
   if (items.length === 0) return null;
   const voices = VOICE_ENABLED ? items.flatMap((a) => (asVoice(a) ? [asVoice(a)!] : [])) : [];
   if (voices.length === items.length) {
@@ -319,8 +338,8 @@ export function Attachments({ items }: { items: Attachment[] }) {
     <div className="mt-1.5 flex flex-col gap-1.5">
       {images.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {images.map((a) => (
-            <ImagePreview key={a.id} a={a} />
+          {images.map((a, i) => (
+            <ImagePreview key={a.id} a={a} onOpen={() => viewer.open(images, i)} />
           ))}
         </div>
       )}
@@ -328,8 +347,9 @@ export function Attachments({ items }: { items: Attachment[] }) {
         <MediaCard key={a.id} a={a} />
       ))}
       {files.map((a) => (
-        <FileCard key={a.id} a={a} />
+        <FileCard key={a.id} a={a} onPreview={() => viewer.open([a])} />
       ))}
+      {viewer.node}
     </div>
   );
 }

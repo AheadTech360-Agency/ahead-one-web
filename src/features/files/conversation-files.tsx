@@ -23,8 +23,8 @@ export function ConversationFiles({ c, open, onOpenChange }: { c: Conversation; 
   const { workspaceId, me } = useWorkspace();
   const filters = useMemo(() => ({ ...EMPTY_FILTERS, conversationId: c.id }), [c.id]);
   const files = useFiles(workspaceId, filters, open && c.is_member);
-  const { actions, dialogs } = useFileActions();
   const items = (files.data?.pages ?? []).flat();
+  const { actions, dialogs } = useFileActions(items);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

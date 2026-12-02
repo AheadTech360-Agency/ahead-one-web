@@ -9,6 +9,8 @@ import { toast } from "@/ui/toaster";
 import { downloadFile, useAttachToTask, useDeleteFile } from "./api";
 import { PlayerDialog } from "./media-player";
 import { isPlayable } from "./parts";
+import { useFileViewer } from "./viewer/file-viewer";
+import { canPreview } from "./viewer/kind";
 import { ShareDialog } from "./share-dialog";
 import { TaskPicker } from "./task-picker";
 
@@ -21,12 +23,13 @@ export type FileActions = {
 };
 
 /** Open, download, delete and attach, with the dialogs they need. Render `dialogs` once next to the list. */
-export function useFileActions(): { actions: FileActions; dialogs: React.ReactNode } {
+export function useFileActions(browse: FileItem[] = []): { actions: FileActions; dialogs: React.ReactNode } {
   const { workspaceId } = useWorkspace();
   const [playing, setPlaying] = useState<{ a: Attachment; viewOnly: boolean } | null>(null);
   const [deleting, setDeleting] = useState<FileItem | null>(null);
   const [attaching, setAttaching] = useState<Attachment | null>(null);
   const [sharing, setSharing] = useState<Attachment | null>(null);
+  const viewer = useFileViewer();
   const del = useDeleteFile(workspaceId);
   const attach = useAttachToTask(workspaceId);
 
@@ -39,7 +42,16 @@ export function useFileActions(): { actions: FileActions; dialogs: React.ReactNo
   }
 
   const actions: FileActions = {
-    open: (a, viewOnly = false) => (isPlayable(a.mime) ? setPlaying({ a, viewOnly }) : viewOnly ? undefined : void download(a)),
+    open: (a, viewOnly = false) => {
+      if (canPreview(a.mime, a.filename)) {
+        // Images open with their neighbours in the list (left and right move through them); view-only files open alone.
+        const siblings = viewOnly || !a.mime.startsWith("image/") ? [a] : browse.filter((f) => !f.view_only && f.attachment.mime.startsWith("image/")).map((f) => f.attachment);
+        const at = siblings.findIndex((s) => s.id === a.id);
+        if (at < 0) viewer.open([a], 0, { canDownload: !viewOnly });
+        else viewer.open(siblings, at, { canDownload: !viewOnly });
+      } else if (isPlayable(a.mime)) setPlaying({ a, viewOnly });
+      else if (!viewOnly) void download(a);
+    },
     download: (a) => void download(a),
     askDelete: setDeleting,
     askAttach: setAttaching,
@@ -50,6 +62,7 @@ export function useFileActions(): { actions: FileActions; dialogs: React.ReactNo
   const dialogs = (
     <>
       <ShareDialog file={sharing} onOpenChange={(o) => !o && setSharing(null)} />
+      {viewer.node}
       <PlayerDialog a={playing?.a ?? null} viewOnly={playing?.viewOnly} onOpenChange={(o) => !o && setPlaying(null)} />
       <ConfirmDialog
         open={Boolean(deleting)}

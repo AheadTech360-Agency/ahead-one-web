@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Download, ExternalLink, MoreHorizontal, Mic, Paperclip, Play, Share2, Trash2 } from "lucide-react";
+import { Copy, Download, ExternalLink, Eye, MoreHorizontal, Mic, Paperclip, Play, Share2, Trash2 } from "lucide-react";
 import Link from "next/link";
 import type { FileItem } from "@/lib/api/types";
 import { formatBytes } from "@/lib/files/limits";
@@ -14,6 +14,10 @@ import { absoluteTime, relativeTime } from "../tasks/lib/dates";
 import { copyFileLink } from "./copy-link";
 import type { FileActions } from "./file-actions";
 import { ExpiryBadge, FileTypeTile, isPlayable, RecordingMeta, SourceLabel, sourceHref, VisibilityBadge } from "./parts";
+import { canPreview } from "./viewer/kind";
+
+/** Files that open in the app (media and images, plus documents the viewer can draw); the rest download. */
+const opens = (a: { mime: string; filename: string }) => isPlayable(a.mime) || canPreview(a.mime, a.filename);
 
 const isUnattached = (f: FileItem) => f.source.kind === "recording";
 
@@ -28,12 +32,12 @@ export function FileMenu({ f, actions }: { f: FileItem; actions: FileActions }) 
         </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {(isPlayable(a.mime) || !f.view_only) && (
+        {(opens(a) || !f.view_only) && (
           <DropdownMenuItem onSelect={() => actions.open(a, f.view_only)}>
-            {isPlayable(a.mime) ? <Play aria-hidden /> : <Download aria-hidden />} {isPlayable(a.mime) ? "Open" : "Download"}
+            {isPlayable(a.mime) ? <Play aria-hidden /> : opens(a) ? <Eye aria-hidden /> : <Download aria-hidden />} {opens(a) ? "Open" : "Download"}
           </DropdownMenuItem>
         )}
-        {isPlayable(a.mime) && !f.view_only && (
+        {opens(a) && !f.view_only && (
           <DropdownMenuItem onSelect={() => actions.download(a)}>
             <Download aria-hidden /> Download
           </DropdownMenuItem>
@@ -76,8 +80,8 @@ function NameButton({ f, actions, className }: { f: FileItem; actions: FileActio
     <button
       type="button"
       onClick={() => actions.open(f.attachment, f.view_only)}
-      disabled={f.view_only && !isPlayable(f.attachment.mime)}
-      title={isPlayable(f.attachment.mime) ? `Open ${f.attachment.filename}` : `Download ${f.attachment.filename}`}
+      disabled={f.view_only && !opens(f.attachment)}
+      title={opens(f.attachment) ? `Open ${f.attachment.filename}` : `Download ${f.attachment.filename}`}
       className={cn("block max-w-full truncate rounded-xs text-left text-13 font-medium text-fg hover:underline focus-visible:outline-2 focus-visible:outline-ring", className)}
     >
       {f.attachment.filename}
@@ -151,7 +155,7 @@ export function FileRow({ f, actions }: { f: FileItem; actions: FileActions }) {
 export function FileCard({ f, actions }: { f: FileItem; actions: FileActions }) {
   const a = f.attachment;
   const recording = a.kind === "recording";
-  const playable = isPlayable(a.mime);
+  const playable = opens(a);
   return (
     <li className="flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-surface" data-testid="file-card">
       <button
@@ -170,7 +174,7 @@ export function FileCard({ f, actions }: { f: FileItem; actions: FileActions }) 
             recording ? "bg-green text-navy-deep" : "bg-surface text-fg",
           )}
         >
-          {playable ? <Play className="size-[18px]" fill="currentColor" aria-hidden /> : <Download className="size-[18px]" aria-hidden />}
+          {playable ? isPlayable(a.mime) ? <Play className="size-[18px]" fill="currentColor" aria-hidden /> : <Eye className="size-[18px]" aria-hidden /> : <Download className="size-[18px]" aria-hidden />}
         </span>
         {recording && a.duration_secs ? (
           <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-xs bg-navy-deep/80 px-1.5 py-0.5 text-12 tabular text-band-fg">
