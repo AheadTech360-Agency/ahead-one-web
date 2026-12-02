@@ -14,6 +14,7 @@ import { EmptyState } from "@/ui/empty-state";
 import { Skeleton } from "@/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ui/tabs";
 import { useMyTasks, type MyTasksBucket } from "../api";
+import { CompletedTab } from "../components/completed-tab";
 import { MyTaskRow } from "../components/my-task-row";
 import { TaskSlideOver } from "../components/task-slide-over";
 
@@ -30,7 +31,7 @@ export function MyTasksScreen() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const tab = (BUCKETS.find((b) => b.value === params.get("tab"))?.value ?? "today") as MyTasksBucket;
+  const tab: MyTasksBucket | "completed" = params.get("tab") === "completed" ? "completed" : (BUCKETS.find((b) => b.value === params.get("tab"))?.value ?? "today");
   const queries = {
     today: useMyTasks(workspaceId, "today"),
     upcoming: useMyTasks(workspaceId, "upcoming"),
@@ -51,7 +52,7 @@ export function MyTasksScreen() {
     <PageBody>
       <PageHeader
         title="My tasks"
-        description="Everything assigned to you, by when it's due."
+        description="Everything assigned to you, by when it's due, and what you have finished."
         actions={
           <>
             <PrivateTaskButton />
@@ -81,6 +82,7 @@ export function MyTasksScreen() {
               </TabsTrigger>
             );
           })}
+          <TabsTrigger value="completed">Completed</TabsTrigger>
         </TabsList>
         {BUCKETS.map((b) => {
           const q = queries[b.value];
@@ -112,6 +114,9 @@ export function MyTasksScreen() {
             </TabsContent>
           );
         })}
+        <TabsContent value="completed" className="outline-none">
+          {tab === "completed" && <CompletedTab />}
+        </TabsContent>
       </Tabs>
       <TaskSlideOver />
     </PageBody>

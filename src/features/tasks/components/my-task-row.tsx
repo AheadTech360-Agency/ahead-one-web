@@ -13,8 +13,8 @@ import { intent, usePrefetchers } from "@/lib/api/prefetch";
 import { useTaskLink } from "../lib/use-task-filters";
 import { activitySentence } from "./activity";
 
-/** A task from My Tasks or the dashboard: status dot, title, where it lives, when it's due. */
-export function MyTaskRow({ item, card = false, onOpen }: { item: MyTask; card?: boolean; onOpen?: () => void }) {
+/** A task from My Tasks or the dashboard: status dot, title, where it lives, when it's due. `doneAt` (a clock label such as "3:42 PM") replaces the due date on completed lists. */
+export function MyTaskRow({ item, card = false, onOpen, doneAt }: { item: MyTask; card?: boolean; onOpen?: () => void; doneAt?: string }) {
   const link = useTaskLink();
   const pf = usePrefetchers();
   const { ids } = usePersonal();
@@ -58,7 +58,12 @@ export function MyTaskRow({ item, card = false, onOpen }: { item: MyTask; card?:
           </span>
         </span>
         {(t.priority === "urgent" || t.priority === "high") && <PriorityBadge priority={t.priority} iconOnly />}
-        {t.due_at && (
+        {doneAt ? (
+          <span className="min-w-[72px] shrink-0 whitespace-nowrap text-right text-12 text-fg-muted tabular">
+            <span className="sr-only">Completed at </span>
+            {doneAt}
+          </span>
+        ) : t.due_at && (
           <span className={cn("min-w-[72px] shrink-0 whitespace-nowrap text-right text-12 tabular", DUE_TONE_CLASS[tone], tone === "overdue" && "font-medium")}>
             {formatDue(t)}
           </span>

@@ -18,6 +18,8 @@ import { Tooltip } from "@/ui/tooltip";
 import { PrivateTaskButton } from "@/features/personal/private-task-dialog";
 import { FilesCard } from "@/features/files/files-card";
 import { useDashboard } from "../api";
+import { useCompletedTasks } from "../completed-api";
+import { WEEK_DAYS, completionCounts, countsAreExact } from "../lib/completed";
 import { FeedItem, MentionRow, MyTaskRow } from "../components/my-task-row";
 import { TaskSlideOver } from "../components/task-slide-over";
 import { intent, usePrefetchers } from "@/lib/api/prefetch";
@@ -218,6 +220,31 @@ function Mentions({ items }: { items: MentionItem[] }) {
 
 /* ---------- Personal ---------- */
 
+/** "Completed this week: N", linking to the Completed tab. Quiet until the first page has loaded. */
+function CompletedThisWeek({ className }: { className?: string }) {
+  const { workspaceId } = useWorkspace();
+  const q = useCompletedTasks(workspaceId, WEEK_DAYS);
+  if (q.isPending || (q.isError && q.data === undefined)) return null;
+  const now = new Date();
+  const n = completionCounts(q.items, now).week;
+  const exact = countsAreExact({ hasNext: Boolean(q.hasNextPage), items: q.loaded, now, days: WEEK_DAYS }) && !q.filling;
+  return (
+    <Link
+      href="/my-tasks?tab=completed"
+      className={cn(
+        "flex items-center gap-2 rounded-md bg-surface-sunken px-4 py-3 text-13 text-fg-muted transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring",
+        className,
+      )}
+    >
+      <span aria-hidden className="size-2 shrink-0 bg-green" />
+      <span>
+        Completed this week: <span className="figure font-semibold text-fg tabular">{exact ? n : `${n}+`}</span>
+      </span>
+      <span className="ml-auto text-12 font-semibold text-fg underline decoration-fg decoration-2 underline-offset-4">See all</span>
+    </Link>
+  );
+}
+
 function Personal({ d, people }: { d: Extract<Dashboard, { kind: "personal" }>; people: UserSummary[] }) {
   return (
     <div className={GRID}>
@@ -225,6 +252,7 @@ function Personal({ d, people }: { d: Extract<Dashboard, { kind: "personal" }>; 
       <Tile label="Overdue" value={d.overdue.length} caption={d.overdue.length ? "Past their due date" : "All caught up"} tone="danger" />
       <Tile label="Next 7 days" value={d.upcoming.length} caption="From tomorrow" />
       <Tile label="Mentions" value={d.mentions.length} caption="Recent" />
+      <CompletedThisWeek className="col-span-2 lg:col-span-12" />
 
       <Panel title="Due horizon" className="lg:col-span-9" legend={<HorizonLegend />}>
         <Horizon today={d.today} upcoming={d.upcoming} overdue={d.overdue} />
