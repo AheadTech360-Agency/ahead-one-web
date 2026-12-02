@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, CircleAlert, Copy, Download, Eye, Lock, Mic, MicOff, Monitor, RotateCw, Volume2 } from "lucide-react";
+import { CheckCircle2, CircleAlert, Copy, Download, Eye, Lock, Mic, MicOff, Monitor, RotateCw, Share2, Volume2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,7 @@ import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/ui/dialog";
 import { Input } from "@/ui/input";
 import { Spinner } from "@/ui/spinner";
 import { copyFileLink } from "../files/copy-link";
+import { ShareDialog } from "../files/share-dialog";
 import { TaskPicker } from "../files/task-picker";
 import { useRecorderInternal, type RecorderTarget } from "./provider";
 
@@ -108,6 +109,7 @@ function Consent() {
 function Review() {
   const r = useRecorderInternal();
   const [picking, setPicking] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const rev = r.review;
   if (r.phase === "processing" || !rev) {
     return (
@@ -245,6 +247,11 @@ function Review() {
           </Button>
         )}
         {r.save.status === "saved" && (
+          <Button variant="secondary" onClick={() => setSharing(true)} data-testid="recording-share">
+            <Share2 aria-hidden /> Share
+          </Button>
+        )}
+        {r.save.status === "saved" && (
           <Button variant="secondary" onClick={() => void copyFileLink(r.save.status === "saved" ? r.save.attachment : { id: "", filename })} data-testid="recording-copy-link">
             <Copy aria-hidden /> Copy link
           </Button>
@@ -264,6 +271,10 @@ function Review() {
           </Button>
         )}
       </DialogFooter>
+      <ShareDialog
+        file={sharing && r.save.status === "saved" ? { id: r.save.attachment.id, filename: r.save.attachment.filename } : null}
+        onOpenChange={setSharing}
+      />
     </DialogContent>
   );
 }

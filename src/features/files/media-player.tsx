@@ -103,7 +103,7 @@ export function MediaPlayer({ a, autoPlay, className }: { a: MediaLike; autoPlay
 }
 
 /** A dialog player for any file the Files view or a task shows. */
-export function PlayerDialog({ a, onOpenChange }: { a: Attachment | null; onOpenChange: (open: boolean) => void }) {
+export function PlayerDialog({ a, onOpenChange, viewOnly }: { a: Attachment | null; onOpenChange: (open: boolean) => void; viewOnly?: boolean }) {
   return (
     <Dialog open={Boolean(a)} onOpenChange={onOpenChange}>
       {a && (
@@ -120,9 +120,11 @@ export function PlayerDialog({ a, onOpenChange }: { a: Attachment | null; onOpen
             <Button variant="secondary" onClick={() => void copyFileLink(a)}>
               <Copy aria-hidden /> Copy link
             </Button>
-            <Button variant="secondary" onClick={() => void downloadFile(a.id)}>
-              <Download aria-hidden /> Download
-            </Button>
+            {!viewOnly && (
+              <Button variant="secondary" onClick={() => void downloadFile(a.id)}>
+                <Download aria-hidden /> Download
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       )}

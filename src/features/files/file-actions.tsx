@@ -9,21 +9,24 @@ import { toast } from "@/ui/toaster";
 import { downloadFile, useAttachToTask, useDeleteFile } from "./api";
 import { PlayerDialog } from "./media-player";
 import { isPlayable } from "./parts";
+import { ShareDialog } from "./share-dialog";
 import { TaskPicker } from "./task-picker";
 
 export type FileActions = {
-  open: (a: Attachment) => void;
+  open: (a: Attachment, viewOnly?: boolean) => void;
   download: (a: Attachment) => void;
   askDelete: (f: FileItem) => void;
   askAttach: (a: Attachment) => void;
+  askShare: (a: Attachment) => void;
 };
 
 /** Open, download, delete and attach, with the dialogs they need. Render `dialogs` once next to the list. */
 export function useFileActions(): { actions: FileActions; dialogs: React.ReactNode } {
   const { workspaceId } = useWorkspace();
-  const [playing, setPlaying] = useState<Attachment | null>(null);
+  const [playing, setPlaying] = useState<{ a: Attachment; viewOnly: boolean } | null>(null);
   const [deleting, setDeleting] = useState<FileItem | null>(null);
   const [attaching, setAttaching] = useState<Attachment | null>(null);
+  const [sharing, setSharing] = useState<Attachment | null>(null);
   const del = useDeleteFile(workspaceId);
   const attach = useAttachToTask(workspaceId);
 
@@ -36,16 +39,18 @@ export function useFileActions(): { actions: FileActions; dialogs: React.ReactNo
   }
 
   const actions: FileActions = {
-    open: (a) => (isPlayable(a.mime) ? setPlaying(a) : void download(a)),
+    open: (a, viewOnly = false) => (isPlayable(a.mime) ? setPlaying({ a, viewOnly }) : viewOnly ? undefined : void download(a)),
     download: (a) => void download(a),
     askDelete: setDeleting,
     askAttach: setAttaching,
+    askShare: setSharing,
   };
 
   const name = deleting?.attachment.filename ?? "this file";
   const dialogs = (
     <>
-      <PlayerDialog a={playing} onOpenChange={(o) => !o && setPlaying(null)} />
+      <ShareDialog file={sharing} onOpenChange={(o) => !o && setSharing(null)} />
+      <PlayerDialog a={playing?.a ?? null} viewOnly={playing?.viewOnly} onOpenChange={(o) => !o && setPlaying(null)} />
       <ConfirmDialog
         open={Boolean(deleting)}
         onOpenChange={(o) => !o && setDeleting(null)}

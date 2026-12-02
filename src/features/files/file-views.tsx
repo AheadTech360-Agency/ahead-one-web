@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Download, ExternalLink, MoreHorizontal, Mic, Paperclip, Play, Trash2 } from "lucide-react";
+import { Copy, Download, ExternalLink, MoreHorizontal, Mic, Paperclip, Play, Share2, Trash2 } from "lucide-react";
 import Link from "next/link";
 import type { FileItem } from "@/lib/api/types";
 import { formatBytes } from "@/lib/files/limits";
@@ -13,7 +13,7 @@ import { IconButton } from "@/ui/icon-button";
 import { absoluteTime, relativeTime } from "../tasks/lib/dates";
 import { copyFileLink } from "./copy-link";
 import type { FileActions } from "./file-actions";
-import { ExpiryBadge, FileTypeTile, isPlayable, RecordingMeta, SourceLabel, sourceHref } from "./parts";
+import { ExpiryBadge, FileTypeTile, isPlayable, RecordingMeta, SourceLabel, sourceHref, VisibilityBadge } from "./parts";
 
 const isUnattached = (f: FileItem) => f.source.kind === "recording";
 
@@ -28,10 +28,12 @@ export function FileMenu({ f, actions }: { f: FileItem; actions: FileActions }) 
         </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => actions.open(a)}>
-          {isPlayable(a.mime) ? <Play aria-hidden /> : <Download aria-hidden />} {isPlayable(a.mime) ? "Open" : "Download"}
-        </DropdownMenuItem>
-        {isPlayable(a.mime) && (
+        {(isPlayable(a.mime) || !f.view_only) && (
+          <DropdownMenuItem onSelect={() => actions.open(a, f.view_only)}>
+            {isPlayable(a.mime) ? <Play aria-hidden /> : <Download aria-hidden />} {isPlayable(a.mime) ? "Open" : "Download"}
+          </DropdownMenuItem>
+        )}
+        {isPlayable(a.mime) && !f.view_only && (
           <DropdownMenuItem onSelect={() => actions.download(a)}>
             <Download aria-hidden /> Download
           </DropdownMenuItem>
@@ -46,7 +48,12 @@ export function FileMenu({ f, actions }: { f: FileItem; actions: FileActions }) 
             </Link>
           </DropdownMenuItem>
         )}
-        {isUnattached(f) && (
+        {f.can_manage_sharing && (
+          <DropdownMenuItem onSelect={() => actions.askShare(a)}>
+            <Share2 aria-hidden /> Share
+          </DropdownMenuItem>
+        )}
+        {isUnattached(f) && !f.view_only && (
           <DropdownMenuItem onSelect={() => actions.askAttach(a)}>
             <Paperclip aria-hidden /> Attach to task
           </DropdownMenuItem>
@@ -68,7 +75,8 @@ function NameButton({ f, actions, className }: { f: FileItem; actions: FileActio
   return (
     <button
       type="button"
-      onClick={() => actions.open(f.attachment)}
+      onClick={() => actions.open(f.attachment, f.view_only)}
+      disabled={f.view_only && !isPlayable(f.attachment.mime)}
       title={isPlayable(f.attachment.mime) ? `Open ${f.attachment.filename}` : `Download ${f.attachment.filename}`}
       className={cn("block max-w-full truncate rounded-xs text-left text-13 font-medium text-fg hover:underline focus-visible:outline-2 focus-visible:outline-ring", className)}
     >
@@ -101,7 +109,10 @@ export function FileRow({ f, actions }: { f: FileItem; actions: FileActions }) {
       <div className="flex min-w-0 items-center gap-3">
         <FileTypeTile a={a} />
         <div className="min-w-0 flex-1">
-          <NameButton f={f} actions={actions} />
+          <span className="flex min-w-0 items-center gap-1.5">
+            <NameButton f={f} actions={actions} className="min-w-0" />
+            <VisibilityBadge visibility={f.visibility} viewOnly={f.view_only} />
+          </span>
           <RecordingMeta a={a} />
         </div>
         <span className="xl:hidden">
@@ -145,7 +156,8 @@ export function FileCard({ f, actions }: { f: FileItem; actions: FileActions }) 
     <li className="flex min-w-0 flex-col overflow-hidden rounded-md border border-border bg-surface" data-testid="file-card">
       <button
         type="button"
-        onClick={() => actions.open(a)}
+        onClick={() => actions.open(a, f.view_only)}
+        disabled={f.view_only && !playable}
         aria-label={`${playable ? "Open" : "Download"} ${a.filename}`}
         className={cn(
           "group/plate relative flex h-28 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
@@ -170,7 +182,10 @@ export function FileCard({ f, actions }: { f: FileItem; actions: FileActions }) 
       <div className="flex min-w-0 flex-1 flex-col gap-2 p-3">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
-            <NameButton f={f} actions={actions} />
+            <span className="flex min-w-0 items-center gap-1.5">
+              <NameButton f={f} actions={actions} className="min-w-0" />
+              <VisibilityBadge visibility={f.visibility} viewOnly={f.view_only} />
+            </span>
             <p className="truncate text-12 text-fg-muted tabular" title={absoluteTime(a.created_at)}>
               {a.uploader ? a.uploader.full_name || a.uploader.email : "Removed user"}, {relativeTime(a.created_at)}, {formatBytes(a.size_bytes)}
             </p>
@@ -180,7 +195,7 @@ export function FileCard({ f, actions }: { f: FileItem; actions: FileActions }) 
         <SourceLabel s={f.source} />
         <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">
           <ExpiryBadge expiresAt={f.expires_at} />
-          {isUnattached(f) && (
+          {isUnattached(f) && !f.view_only && (
             <Button size="sm" variant="secondary" className="ml-auto" onClick={() => actions.askAttach(a)}>
               <Paperclip aria-hidden /> Attach to task
             </Button>

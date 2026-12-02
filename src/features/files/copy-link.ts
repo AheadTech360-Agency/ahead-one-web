@@ -1,3 +1,4 @@
+import { publicLinkUrl } from "@/lib/files/sharing";
 import type { Attachment } from "@/lib/api/types";
 import { toast } from "@/ui/toaster";
 
@@ -12,5 +13,14 @@ export async function copyFileLink(a: Pick<Attachment, "id" | "filename">) {
     toast.success("Link copied", { description: "People who can see this file can open it with the link." });
   } catch {
     toast.error("Couldn't copy the link", { description: "Your browser blocked copying. Copy the address from the file's page instead." });
+  }
+}
+
+export async function copyPublicLink(token: string) {
+  try {
+    await navigator.clipboard.writeText(publicLinkUrl(window.location.origin, token));
+    toast.success("Public link copied", { description: "Anyone with this link can view the file, no sign-in needed." });
+  } catch {
+    toast.error("Couldn't copy the link", { description: "Your browser blocked copying. Try again from the Share dialog." });
   }
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { CircleAlert, Copy, Download } from "lucide-react";
+import { CircleAlert, Copy, Download, Share2 } from "lucide-react";
+import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { api, ApiRequestError, errorMessage } from "@/lib/api/client";
@@ -9,10 +10,12 @@ import type { Attachment } from "@/lib/api/types";
 import { formatBytes } from "@/lib/files/limits";
 import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
-import { downloadFile } from "./api";
+import { downloadFile, useFileSharing } from "./api";
 import { copyFileLink } from "./copy-link";
 import { MediaPlayer } from "./media-player";
-import { RecordingMeta } from "./parts";
+import { RecordingMeta, VisibilityBadge } from "./parts";
+import { ShareDialog } from "./share-dialog";
+import { visibilityLabel } from "@/lib/files/sharing";
 
 const previewable = (mime: string) => mime.startsWith("video/") || mime.startsWith("audio/") || mime.startsWith("image/");
 
@@ -25,6 +28,9 @@ export function FilePage() {
     staleTime: 30_000,
     retry: (n, e) => !(e instanceof ApiRequestError && [403, 404].includes(e.status)) && n < 1,
   });
+
+  const sharing = useFileSharing(id);
+  const [sharingOpen, setSharingOpen] = useState(false);
 
   if (q.isPending) {
     return (
@@ -61,6 +67,11 @@ export function FilePage() {
         <h1 className="min-w-0 flex-1 truncate text-18 font-semibold text-fg" title={a.filename}>
           {a.filename}
         </h1>
+        {sharing.data?.can_manage && (
+          <Button variant="secondary" onClick={() => setSharingOpen(true)} data-testid="file-share">
+            <Share2 aria-hidden /> Share
+          </Button>
+        )}
         <Button variant="secondary" onClick={() => void copyFileLink(a)}>
           <Copy aria-hidden /> Copy link
         </Button>
@@ -79,7 +90,15 @@ export function FilePage() {
         <span>{formatBytes(a.size_bytes)}</span>
         {a.uploader && <span>Uploaded by {a.uploader.full_name || a.uploader.email}</span>}
         <RecordingMeta a={a} />
+        {sharing.data && (
+          <span className="inline-flex items-center gap-1.5" data-testid="file-visibility">
+            <VisibilityBadge visibility={sharing.data.visibility} />
+            {visibilityLabel(sharing.data.visibility)}
+            {sharing.data.public_link ? ", public link on" : ""}
+          </span>
+        )}
       </p>
+      <ShareDialog file={sharingOpen ? { id: a.id, filename: a.filename } : null} onOpenChange={setSharingOpen} />
     </div>
   );
 }

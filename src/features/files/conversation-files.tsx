@@ -56,7 +56,7 @@ export function ConversationFiles({ c, open, onOpenChange }: { c: Conversation; 
                     <div className="min-w-0 flex-1">
                       <button
                         type="button"
-                        onClick={() => actions.open(f.attachment)}
+                        onClick={() => actions.open(f.attachment, f.view_only)}
                         className="block max-w-full truncate rounded-xs text-left text-13 font-medium text-fg hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                       >
                         {f.attachment.filename}

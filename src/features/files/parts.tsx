@@ -1,10 +1,11 @@
 "use client";
 
-import { AtSign, CheckSquare, Clock, File as FileIcon, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Hash, Lock, Mic, Video } from "lucide-react";
+import { AtSign, CheckSquare, Clock, File as FileIcon, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Globe, Hash, Lock, Mic, Users, Video } from "lucide-react";
 import { useSyncExternalStore } from "react";
-import type { Attachment, FileItem, FileSource } from "@/lib/api/types";
+import type { Attachment, FileItem, FileSource, FileVisibility } from "@/lib/api/types";
 import { expiryLabel, expiryState } from "@/lib/files/files-query";
 import { formatClock } from "@/lib/files/recording";
+import { visibilityLabel } from "@/lib/files/sharing";
 import { cn } from "@/lib/utils";
 import { Tooltip } from "@/ui/tooltip";
 
@@ -79,6 +80,21 @@ export function SourceLabel({ s, className }: { s: FileSource; className?: strin
         <span className="block truncate text-12 text-fg-muted">{sub}</span>
       </span>
     </span>
+  );
+}
+
+const VIS_ICON = { private: Lock, people: Users, workspace: Globe } as const;
+
+/** Small icon for who can open a file: lock (only me), people (specific people), globe (the workspace). */
+export function VisibilityBadge({ visibility, viewOnly, className }: { visibility: FileVisibility; viewOnly?: boolean; className?: string }) {
+  const Icon = VIS_ICON[visibility];
+  const label = viewOnly ? "Shared with you, view only" : visibilityLabel(visibility);
+  return (
+    <Tooltip content={label}>
+      <span tabIndex={0} role="img" aria-label={`Sharing: ${label}`} data-testid="visibility-badge" data-visibility={visibility} className={cn("inline-flex shrink-0 rounded-xs text-fg-faint outline-none focus-visible:outline-2 focus-visible:outline-ring", className)}>
+        <Icon className="size-3.5" aria-hidden />
+      </span>
+    </Tooltip>
   );
 }
 
