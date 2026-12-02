@@ -18,8 +18,18 @@ const ICONS: Record<MessageActionId, React.ReactNode> = {
   delete: <Trash2 aria-hidden />,
 };
 
-/** Actions that hand focus to something else (composer, inline editor, selection): the menu must not pull it back. */
-const TAKES_FOCUS = new Set<MessageActionId>(["reply", "edit", "select"]);
+/**
+ * Run the chosen action once the menu has fully closed. Running it earlier loses the fight for focus
+ * (the menu traps it while open), so Reply could not reach the composer. A chosen action also means
+ * focus must not snap back to the row.
+ */
+function afterClose(e: Event, pending: { current: MessageActionId | null }, run: Run) {
+  const id = pending.current;
+  pending.current = null;
+  if (!id) return;
+  e.preventDefault();
+  run(id);
+}
 
 type Run = (id: MessageActionId) => void;
 
@@ -45,7 +55,7 @@ export function MessageToolbar({ actions, run }: { actions: MessageAction[]; run
 }
 
 function MoreMenu({ actions, run }: { actions: MessageAction[]; run: Run }) {
-  const skipRefocus = useRef(false);
+  const pending = useRef<MessageActionId | null>(null);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -53,14 +63,13 @@ function MoreMenu({ actions, run }: { actions: MessageAction[]; run: Run }) {
           <MoreHorizontal aria-hidden />
         </IconButton>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" onCloseAutoFocus={(e) => skipRefocus.current && e.preventDefault()}>
+      <DropdownMenuContent align="end" onCloseAutoFocus={(e) => afterClose(e, pending, run)}>
         {actions.map((a) => (
           <DropdownMenuItem
             key={a.id}
             danger={a.danger}
             onSelect={() => {
-              skipRefocus.current = TAKES_FOCUS.has(a.id);
-              run(a.id);
+              pending.current = a.id;
             }}
           >
             {ICONS[a.id]}
@@ -74,16 +83,15 @@ function MoreMenu({ actions, run }: { actions: MessageAction[]; run: Run }) {
 
 /** The right-click / context-menu-key menu: the same list, in the same order. */
 export function MessageContextMenuContent({ actions, run }: { actions: MessageAction[]; run: Run }) {
-  const skipRefocus = useRef(false);
+  const pending = useRef<MessageActionId | null>(null);
   return (
-    <ContextMenuContent onCloseAutoFocus={(e) => skipRefocus.current && e.preventDefault()}>
+    <ContextMenuContent onCloseAutoFocus={(e) => afterClose(e, pending, run)}>
       {actions.map((a) => (
         <ContextMenuItem
           key={a.id}
           danger={a.danger}
           onSelect={() => {
-            skipRefocus.current = TAKES_FOCUS.has(a.id);
-            run(a.id);
+            pending.current = a.id;
           }}
         >
           {ICONS[a.id]}
