@@ -17,7 +17,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Skeleton } from "@/ui/skeleton";
 import { conversationLabel, conversationName, dmPartner, listStamp, previewOf, type People } from "./format";
 import { intent, usePrefetchers } from "@/lib/api/prefetch";
-import { ConversationItemMenu, isPinned } from "./pin-menu";
+import { ConversationContextArea, ConversationItemMenu, isPinned } from "./pin-menu";
 import { splitPinned } from "./reply-forward";
 import { openMessagesDialog } from "./stores";
 import { useTypers } from "./typing-indicator";
@@ -55,7 +55,7 @@ function Row({ c, active, meId, people }: { c: Conversation; active: boolean; me
   const preview = previewOf(c.last_message, people, meId);
   const pinned = isPinned(c);
   return (
-    <div className="group/item relative">
+    <ConversationContextArea c={c} className="group/item relative">
     <Link
       href={`/messages/${c.id}`}
       {...intent(() => pf.conversation(c.id))}
@@ -101,7 +101,7 @@ function Row({ c, active, meId, people }: { c: Conversation; active: boolean; me
       </span>
     </Link>
     <ConversationItemMenu c={c} name={conversationName(c, meId)} className="top-3 translate-y-0" />
-    </div>
+    </ConversationContextArea>
   );
 }
 

@@ -19,7 +19,8 @@ export type ForwardBody = { message_ids: string[]; conversation_ids: string[] };
 
 export const MAX_FORWARD_MESSAGES = 20;
 export const MAX_FORWARD_TARGETS = 5;
-export const MAX_PINNED = 12;
+/** Most chats one person can keep pinned in a workspace (the API answers 422 beyond it). */
+export const MAX_PINNED = 5;
 
 export const replyOf = (m: Message): ReplyPreview | null => (m as Message & MessageExtras).reply_to ?? null;
 export const isForwarded = (m: Message): boolean => (m as Message & MessageExtras).forwarded === true;

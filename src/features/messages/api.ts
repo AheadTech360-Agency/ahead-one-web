@@ -285,7 +285,7 @@ export function useForwardMessages(meId: string | undefined) {
 
 /**
  * PUT /v1/conversations/{id}/pin with `{ pinned }`. Optimistic; rolled back on failure. The API
- * answers 422 with a message when more than 12 are pinned, which the caller shows as a toast.
+ * answers 422 with a message when more than 5 are pinned, which the caller shows as a toast.
  */
 export function usePinConversation() {
   const qc = useQueryClient();
