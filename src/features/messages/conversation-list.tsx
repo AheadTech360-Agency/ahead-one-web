@@ -1,6 +1,6 @@
 "use client";
 
-import { Hash, Lock, MessageSquarePlus, MessagesSquare, Plus, RotateCw, Search, SquarePen, X } from "lucide-react";
+import { Hash, Lock, MessageSquarePlus, MessagesSquare, Pin, Plus, RotateCw, Search, SquarePen, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -17,6 +17,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Skeleton } from "@/ui/skeleton";
 import { conversationLabel, conversationName, dmPartner, listStamp, previewOf, type People } from "./format";
 import { intent, usePrefetchers } from "@/lib/api/prefetch";
+import { ConversationItemMenu, isPinned } from "./pin-menu";
+import { splitPinned } from "./reply-forward";
 import { openMessagesDialog } from "./stores";
 import { useTypers } from "./typing-indicator";
 import { usePeople } from "./use-people";
@@ -51,12 +53,14 @@ function Row({ c, active, meId, people }: { c: Conversation; active: boolean; me
   const partner = c.kind === "dm" ? dmPartner(c, meId) : undefined;
   const unread = c.unread_count > 0 && !active;
   const preview = previewOf(c.last_message, people, meId);
+  const pinned = isPinned(c);
   return (
+    <div className="group/item relative">
     <Link
       href={`/messages/${c.id}`}
       {...intent(() => pf.conversation(c.id))}
       aria-current={active ? "page" : undefined}
-      aria-label={`${conversationLabel(c, meId)}${unread ? `, ${c.unread_count} unread` : ""}`}
+      aria-label={`${conversationLabel(c, meId)}${pinned ? ", pinned" : ""}${unread ? `, ${c.unread_count} unread` : ""}`}
       className={cn(
         "flex items-center gap-2.5 rounded-sm px-2.5 py-2",
         "focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
@@ -75,11 +79,14 @@ function Row({ c, active, meId, people }: { c: Conversation; active: boolean; me
           <span className={cn("truncate text-13", unread ? "font-semibold text-fg" : "font-medium text-fg")}>
             {conversationName(c, meId)}
           </span>
-          {c.last_message && (
-            <span className={cn("shrink-0 text-11 tabular", unread ? "font-medium text-fg" : "text-fg-faint")}>
-              {listStamp(c.last_message.created_at)}
-            </span>
-          )}
+          <span className="flex shrink-0 items-center gap-1.5">
+            {pinned && <Pin className="size-3 -rotate-45 text-fg-faint" data-pin-icon aria-hidden />}
+            {c.last_message && (
+              <span className={cn("text-11 tabular", unread ? "font-medium text-fg" : "text-fg-faint")}>
+                {listStamp(c.last_message.created_at)}
+              </span>
+            )}
+          </span>
         </span>
         <span className="flex items-center gap-2">
           <span className={cn("min-w-0 flex-1 truncate text-12", unread ? "text-fg" : "text-fg-muted")}>
@@ -93,6 +100,8 @@ function Row({ c, active, meId, people }: { c: Conversation; active: boolean; me
         </span>
       </span>
     </Link>
+    <ConversationItemMenu c={c} name={conversationName(c, meId)} className="top-3 translate-y-0" />
+    </div>
   );
 }
 
@@ -128,7 +137,8 @@ export function ConversationList({ activeId, isIndex }: { activeId?: string; isI
 
   const shown = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return (q.data ?? []).filter((c) => {
+    const { pinned, rest } = splitPinned(q.data ?? []);
+    return [...pinned, ...rest].filter((c) => {
       if (filter === "unread" && c.unread_count === 0 && c.id !== activeId) return false;
       if (!term) return true;
       const partner = c.kind === "dm" ? dmPartner(c, meId) : undefined;
@@ -153,6 +163,8 @@ export function ConversationList({ activeId, isIndex }: { activeId?: string; isI
     return () => window.removeEventListener("keydown", onKey);
   }, [shown, activeId, router]);
 
+  const pinnedShown = shown.filter(isPinned);
+  const restShown = shown.filter((c) => !isPinned(c));
   const totalUnread = (q.data ?? []).reduce((n, c) => n + (c.unread_count > 0 ? 1 : 0), 0);
 
   return (
@@ -256,13 +268,32 @@ export function ConversationList({ activeId, isIndex }: { activeId?: string; isI
             {search ? `Nothing matches "${search.trim()}".` : "You're all caught up."}
           </p>
         ) : (
-          <ul className="flex flex-col gap-px">
-            {shown.map((c) => (
-              <li key={c.id}>
-                <Row c={c} active={c.id === activeId} meId={meId} people={people} />
-              </li>
-            ))}
-          </ul>
+          <>
+            {pinnedShown.length > 0 && (
+              <>
+                <h3 className="px-2.5 pb-1 pt-1.5 text-11 font-medium text-fg-faint">Pinned</h3>
+                <ul className="flex flex-col gap-px" aria-label="Pinned conversations">
+                  {pinnedShown.map((c) => (
+                    <li key={c.id}>
+                      <Row c={c} active={c.id === activeId} meId={meId} people={people} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {restShown.length > 0 && (
+              <>
+                {pinnedShown.length > 0 && <h3 className="px-2.5 pb-1 pt-3 text-11 font-medium text-fg-faint">Recent</h3>}
+                <ul className="flex flex-col gap-px">
+                  {restShown.map((c) => (
+                    <li key={c.id}>
+                      <Row c={c} active={c.id === activeId} meId={meId} people={people} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </>
         )}
       </div>
     </aside>

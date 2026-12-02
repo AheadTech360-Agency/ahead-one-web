@@ -1,6 +1,6 @@
 "use client";
 
-import { Hash, Lock, MessagesSquare, Plus } from "lucide-react";
+import { Hash, Lock, MessagesSquare, Pin, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useConversations } from "@/lib/api/hooks";
@@ -17,6 +17,8 @@ import { useLeaving, useRevealOnce, useSettled } from "@/components/shell/sideba
 import { sbRow, sbRowActive, sbRowIdle } from "@/components/shell/sidebar-styles";
 import { NewConversationMenu } from "./conversation-list";
 import { conversationLabel, conversationName, dmPartner } from "./format";
+import { ConversationItemMenu, isPinned } from "./pin-menu";
+import { splitPinned } from "./reply-forward";
 import { openMessagesDialog } from "./stores";
 
 const rowBase = cn(sbRow, "gap-2 px-2");
@@ -28,13 +30,14 @@ function ConversationLink({ c, meId, onNavigate }: { c: Conversation; meId?: str
   const active = pathname === href;
   const partner = c.kind === "dm" ? dmPartner(c, meId) : undefined;
   const unread = c.unread_count > 0 && !active;
+  const pinned = isPinned(c);
   return (
     <Link
       href={href}
       {...intent(() => pf.conversation(c.id))}
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
-      aria-label={`${conversationLabel(c, meId)}${unread ? `, ${c.unread_count} unread` : ""}`}
+      aria-label={`${conversationLabel(c, meId)}${pinned ? ", pinned" : ""}${unread ? `, ${c.unread_count} unread` : ""}`}
       data-active={active}
       className={cn(rowBase, active ? sbRowActive : unread ? "font-semibold text-fg" : sbRowIdle)}
     >
@@ -46,6 +49,7 @@ function ConversationLink({ c, meId, onNavigate }: { c: Conversation; meId?: str
         <Hash className="size-3.5 shrink-0 text-fg-faint" aria-hidden />
       )}
       <span className="min-w-0 flex-1 truncate">{conversationName(c, meId)}</span>
+      {pinned && <Pin className="size-3 shrink-0 -rotate-45 text-fg-faint" data-pin-icon aria-hidden />}
       {unread && <CountBadge count={c.unread_count} animated />}
     </Link>
   );
@@ -66,8 +70,9 @@ function ConversationList({ list, meId, onNavigate }: { list: Conversation[]; me
           aria-hidden={leaving || undefined}
           inert={leaving}
         >
-          <div className="sb-item-inner">
+          <div className="sb-item-inner group/item relative">
             <ConversationLink c={c} meId={meId} onNavigate={onNavigate} />
+            {!leaving && <ConversationItemMenu c={c} name={conversationName(c, meId)} />}
           </div>
         </li>
       ))}
@@ -81,10 +86,11 @@ export function SidebarMessages({ onNavigate }: { onNavigate?: () => void }) {
   const { workspaceId, me, meStatus } = useWorkspace();
   const meId = me?.user.id;
   const q = useConversations(workspaceId);
-  const channels = (q.data ?? [])
+  const { pinned, rest } = splitPinned(q.data ?? []);
+  const channels = rest
     .filter((c) => c.kind === "channel")
     .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
-  const dms = (q.data ?? []).filter((c) => c.kind === "dm");
+  const dms = rest.filter((c) => c.kind === "dm");
   const allActive = pathname === "/messages";
 
   const body = (list: Conversation[], empty: React.ReactNode) =>
@@ -150,6 +156,12 @@ export function SidebarMessages({ onNavigate }: { onNavigate?: () => void }) {
         <MessagesSquare className={cn("size-4 shrink-0", allActive ? "text-fg" : "text-fg-faint")} strokeWidth={1.75} aria-hidden />
         <span className="min-w-0 flex-1 truncate">All messages</span>
       </Link>
+      {pinned.length > 0 && (
+        <>
+          <h3 className="mt-2 px-2 pb-0.5 text-11 font-medium text-fg-faint">Pinned</h3>
+          <ConversationList list={pinned} meId={meId} onNavigate={onNavigate} />
+        </>
+      )}
       <h3 className="mt-2 px-2 pb-0.5 text-11 font-medium text-fg-faint">Channels</h3>
       {body(channels, quiet("Browse channels", () => openMessagesDialog("browse")))}
       {channels.length > 0 && quiet("Browse channels", () => openMessagesDialog("browse"))}
