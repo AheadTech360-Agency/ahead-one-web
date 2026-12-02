@@ -77,7 +77,7 @@ function NameButton({ f, actions, className }: { f: FileItem; actions: FileActio
   );
 }
 
-export const ROW_GRID = "md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.7fr)_72px_minmax(0,1fr)_84px_116px_32px] md:items-center md:gap-4";
+export const ROW_GRID = "xl:grid xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1.7fr)_72px_minmax(0,1fr)_84px_116px_32px] xl:items-center xl:gap-4";
 
 export function FilesHeader() {
   return (
@@ -97,20 +97,20 @@ export function FileRow({ f, actions }: { f: FileItem; actions: FileActions }) {
   const a = f.attachment;
   const uploader = a.uploader;
   return (
-    <li className={cn("group/row flex flex-col gap-1.5 rounded-sm px-2 py-2.5 hover:bg-surface-sunken md:py-2", ROW_GRID)} data-testid="file-row">
+    <li className={cn("group/row flex flex-col gap-1.5 rounded-sm px-2 py-2.5 hover:bg-surface-sunken xl:py-2", ROW_GRID)} data-testid="file-row">
       <div className="flex min-w-0 items-center gap-3">
         <FileTypeTile a={a} />
         <div className="min-w-0 flex-1">
           <NameButton f={f} actions={actions} />
           <RecordingMeta a={a} />
         </div>
-        <span className="md:hidden">
+        <span className="xl:hidden">
           <FileMenu f={f} actions={actions} />
         </span>
       </div>
-      <SourceLabel s={f.source} className="pl-12 md:pl-0" />
-      <span className="hidden text-12 text-fg-muted tabular md:block">{formatBytes(a.size_bytes)}</span>
-      <span className="hidden min-w-0 items-center gap-2 md:flex">
+      <SourceLabel s={f.source} className="pl-12 xl:pl-0" />
+      <span className="hidden text-12 text-fg-muted tabular xl:block">{formatBytes(a.size_bytes)}</span>
+      <span className="hidden min-w-0 items-center gap-2 xl:flex">
         {uploader ? (
           <>
             <Avatar user={uploader} size="xs" decorative />
@@ -120,16 +120,16 @@ export function FileRow({ f, actions }: { f: FileItem; actions: FileActions }) {
           <span className="text-13 text-fg-muted">Removed user</span>
         )}
       </span>
-      <span className="hidden text-12 text-fg-muted md:block" title={absoluteTime(a.created_at)}>
+      <span className="hidden text-12 text-fg-muted xl:block" title={absoluteTime(a.created_at)}>
         {relativeTime(a.created_at)}
       </span>
-      <div className="flex items-center gap-3 pl-12 text-12 text-fg-muted tabular md:block md:pl-0">
-        <span className="md:hidden">
+      <div className="flex items-center gap-3 pl-12 text-12 text-fg-muted tabular xl:block xl:pl-0">
+        <span className="xl:hidden">
           {formatBytes(a.size_bytes)}, {relativeTime(a.created_at)}
         </span>
         <ExpiryBadge expiresAt={f.expires_at} />
       </div>
-      <span className="hidden md:block">
+      <span className="hidden xl:block">
         <FileMenu f={f} actions={actions} />
       </span>
     </li>

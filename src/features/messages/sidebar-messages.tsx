@@ -78,7 +78,7 @@ function ConversationList({ list, meId, onNavigate }: { list: Conversation[]; me
 /** Sidebar "Messages" group: channels, then DMs, with unread badges and a new-conversation menu. */
 export function SidebarMessages({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
-  const { workspaceId, me } = useWorkspace();
+  const { workspaceId, me, meStatus } = useWorkspace();
   const meId = me?.user.id;
   const q = useConversations(workspaceId);
   const channels = (q.data ?? [])
@@ -88,7 +88,7 @@ export function SidebarMessages({ onNavigate }: { onNavigate?: () => void }) {
   const allActive = pathname === "/messages";
 
   const body = (list: Conversation[], empty: React.ReactNode) =>
-    q.isPending && workspaceId ? (
+    (q.isPending && workspaceId) || (!workspaceId && meStatus === "pending") ? (
       <div className="flex flex-col gap-px" aria-hidden>
         {[60, 42].map((w) => (
           <div key={w} className="flex h-[30px] items-center gap-2 px-2">

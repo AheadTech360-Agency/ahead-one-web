@@ -122,7 +122,7 @@ type TreeCtxValue = {
 };
 
 export function SpacesTree({ onNavigate }: { onNavigate?: () => void }) {
-  const { workspaceId, role } = useWorkspace();
+  const { workspaceId, role, meStatus } = useWorkspace();
   const tree = useTree(workspaceId);
   const pathname = usePathname();
   const canManageSpaces = roleAtLeast(role, "management");
@@ -300,7 +300,7 @@ export function SpacesTree({ onNavigate }: { onNavigate?: () => void }) {
           : undefined
       }
     >
-      {tree.isPending && workspaceId ? (
+      {(tree.isPending && workspaceId) || (!workspaceId && meStatus === "pending") ? (
         <TreeSkeleton />
       ) : (tree.isError && tree.data === undefined) || !workspaceId || !tree.data ? (
         <div className="px-2 py-1.5 text-12 text-fg-muted">
