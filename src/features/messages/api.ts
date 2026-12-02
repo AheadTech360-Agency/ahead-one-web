@@ -18,7 +18,9 @@ import type {
   UploadTicket,
   UserSummary,
 } from "@/lib/api/types";
-import { insertConversation, markConversationRead, removeConversation, upsertMessage, updateConversation } from "./cache";
+import { pinnedAtOf, type ForwardBody, type ReplyPreview } from "./contract";
+import { withPinned } from "./reply-forward";
+import { applyNewMessage, insertConversation, markConversationRead, removeConversation, upsertMessage, updateConversation } from "./cache";
 import { pendingStore } from "./stores";
 
 export const PAGE_SIZE = 50;
@@ -179,7 +181,11 @@ export function useSendMessage(conversationId: string) {
     try {
       const m = await api<Message>(`/v1/conversations/${conversationId}/messages`, {
         method: "POST",
-        body: { body: p.body, attachment_ids: p.attachments.length ? p.attachments.map((a) => a.id) : undefined },
+        body: {
+          body: p.body,
+          attachment_ids: p.attachments.length ? p.attachments.map((a) => a.id) : undefined,
+          reply_to_id: p.replyTo?.id,
+        },
       });
       pendingStore.remove(id);
       upsertMessage(qc, m);
@@ -199,13 +205,14 @@ export function useSendMessage(conversationId: string) {
   }
 
   return {
-    send(body: string, attachments: Attachment[] = []) {
+    send(body: string, attachments: Attachment[] = [], replyTo?: ReplyPreview) {
       const id = tempId();
       pendingStore.add({
         tempId: id,
         conversationId,
         body,
         attachments,
+        replyTo,
         createdAt: new Date().toISOString(),
         status: "sending",
       });
@@ -259,6 +266,52 @@ export function useMuteConversation() {
       updateConversation(qc, id, (c) => ({ ...c, muted: !muted }) as Muted);
     },
   });
+}
+
+/**
+ * POST /v1/messages/forward. The server copies the files and returns the new messages (one per
+ * source message per destination). They are put into the destination caches like a realtime
+ * message.created, so an open destination shows them at once; the socket echo is then a no-op upsert.
+ */
+export function useForwardMessages(meId: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ForwardBody) => api<Message[]>("/v1/messages/forward", { method: "POST", body }),
+    onSuccess: (messages) => {
+      for (const m of messages) applyNewMessage(qc, m, meId ?? null, false);
+    },
+  });
+}
+
+/**
+ * PUT /v1/conversations/{id}/pin with `{ pinned }`. Optimistic; rolled back on failure. The API
+ * answers 422 with a message when more than 12 are pinned, which the caller shows as a toast.
+ */
+export function usePinConversation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, pinned }: { id: string; pinned: boolean }) =>
+      api<Conversation>(`/v1/conversations/${id}/pin`, { method: "PUT", body: { pinned } }),
+    onMutate: ({ id, pinned }) => {
+      const before = pinnedAtOfCached(qc, id);
+      updateConversation(qc, id, (c) => withPinned(c, pinned ? new Date().toISOString() : null));
+      return { id, before };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx) updateConversation(qc, ctx.id, (c) => withPinned(c, ctx.before));
+    },
+    onSuccess: (c) => updateConversation(qc, c.id, (prev) => withPinned(prev, pinnedAtOf(c))),
+  });
+}
+
+function pinnedAtOfCached(qc: ReturnType<typeof useQueryClient>, id: string): string | null {
+  const one = qc.getQueryData<Conversation>(chatKeys.conversation(id));
+  if (one) return pinnedAtOf(one);
+  for (const [, list] of qc.getQueriesData<Conversation[]>({ queryKey: ["ws"], predicate: (q) => q.queryKey[2] === "conversations" })) {
+    const c = list?.find((x) => x.id === id);
+    if (c) return pinnedAtOf(c);
+  }
+  return null;
 }
 
 /** POST /read; the badge clears locally first. Failures are silent: the next read retries. */

@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { Attachment, UserSummary } from "@/lib/api/types";
+import type { ReplyPreview } from "./contract";
 
 /*
  * Small client-only stores for state that is not server data: who is typing, messages still
@@ -63,6 +64,8 @@ export type PendingMessage = {
   conversationId: string;
   body: string;
   attachments: Attachment[];
+  /** The message this one answers, shown as a quote while it is sending. */
+  replyTo?: ReplyPreview;
   createdAt: string;
   status: "sending" | "failed";
   error?: string;
