@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, CircleAlert, Download, Eye, Lock, Mic, MicOff, Monitor, RotateCw, Volume2 } from "lucide-react";
+import { CheckCircle2, CircleAlert, Copy, Download, Eye, Lock, Mic, MicOff, Monitor, RotateCw, Volume2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ import { Checkbox } from "@/ui/checkbox";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/ui/dialog";
 import { Input } from "@/ui/input";
 import { Spinner } from "@/ui/spinner";
+import { copyFileLink } from "../files/copy-link";
 import { TaskPicker } from "../files/task-picker";
 import { useRecorderInternal, type RecorderTarget } from "./provider";
 
@@ -196,7 +197,7 @@ function Review() {
                 <Link href="/files?source=recordings" className="font-semibold underline underline-offset-2" onClick={r.close}>
                   Files
                 </Link>
-                . {r.attach.status === "attached" ? `Attached to “${r.attach.taskTitle}”, so people on the project can watch it.` : "Only you can see it until you attach it to a task."}
+                . {r.attach.status === "attached" ? `Attached to “${r.attach.taskTitle}”, so people on the project can watch it, and the link opens for them too.` : "Only you can see it, and only you can open its link, until you attach it to a task."}
               </span>
             </p>
             {r.attach.status === "attaching" && (
@@ -241,6 +242,11 @@ function Review() {
         {!saved && (
           <Button variant="ghost" onClick={r.close} disabled={saving} className="mr-auto">
             Discard
+          </Button>
+        )}
+        {r.save.status === "saved" && (
+          <Button variant="secondary" onClick={() => void copyFileLink(r.save.status === "saved" ? r.save.attachment : { id: "", filename })} data-testid="recording-copy-link">
+            <Copy aria-hidden /> Copy link
           </Button>
         )}
         <Button variant="secondary" asChild>
