@@ -32,11 +32,10 @@ export type VoicePlayedEvent = {
 };
 
 /**
- * Feature flag. Off in production builds until the API ships the endpoints (set
- * NEXT_PUBLIC_VOICE_MESSAGES=1 to turn it on); on in development so the UI can be worked on.
+ * Feature flag. On everywhere now that the API ships the endpoints; set NEXT_PUBLIC_VOICE_MESSAGES=0 to hide it.
  */
 export const VOICE_ENABLED =
-  process.env.NEXT_PUBLIC_VOICE_MESSAGES === "1" || process.env.NODE_ENV !== "production";
+  process.env.NEXT_PUBLIC_VOICE_MESSAGES !== "0";
 
 /** Read the voice fields off an attachment, whether or not the generated type knows them yet. */
 export function asVoice(a: Attachment): VoiceAttachment | null {
