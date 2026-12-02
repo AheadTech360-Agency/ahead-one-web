@@ -10,4 +10,8 @@ q?: string, type?: FileTypeFilter, source?: FileSourceFilter, uploader?: string,
 /**
  * Only files in this channel or DM (you must be a member).
  */
-conversation_id?: string, project_id?: string, cursor?: string, limit?: number, };
+conversation_id?: string, project_id?: string, 
+/**
+ * Only files the caller can attach to a task or chat (leaves out view-only shares). Use this for the picker.
+ */
+attachable?: boolean, cursor?: string, limit?: number, };

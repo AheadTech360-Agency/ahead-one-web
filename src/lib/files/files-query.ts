@@ -10,6 +10,8 @@ export type FileFilters = {
   uploader: string;
   conversationId?: string;
   projectId?: string;
+  /** Picker mode: leave out files the caller can only view. */
+  attachable?: boolean;
 };
 
 export const FILE_PAGE = 40;
@@ -52,6 +54,7 @@ export function buildFilesQuery(f: FileFilters, cursor?: string, limit = FILE_PA
     uploader: f.uploader || undefined,
     conversation_id: f.conversationId || undefined,
     project_id: f.projectId || undefined,
+    attachable: f.attachable ? true : undefined,
     cursor: cursor || undefined,
     limit,
   };

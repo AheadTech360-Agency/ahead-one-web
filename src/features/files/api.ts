@@ -3,7 +3,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiRequestError } from "@/lib/api/client";
 import { chatKeys, qk } from "@/lib/api/keys";
-import type { Attachment, AttachToTask, CreateRecording, DownloadUrl, FileItem, FilesSummary, UploadTicket } from "@/lib/api/types";
+import type { Attachment, AttachToTask, CopyToConversation, CreateRecording, DownloadUrl, FileItem, FileSharing, FilesSummary, SetFileSharing, UploadTicket } from "@/lib/api/types";
 import { buildFilesQuery, FILE_PAGE, nextCursor, type FileFilters } from "@/lib/files/files-query";
 
 /* ---------- Reads ---------- */
@@ -75,6 +75,43 @@ export function useAttachToTask(ws: string | undefined) {
       void qc.invalidateQueries({ queryKey: ["tasks"] });
     },
   });
+}
+
+/* ---------- Sharing and copying ---------- */
+
+const sharingKey = (id: string) => ["file-sharing", id] as const;
+
+export function useFileSharing(id: string | undefined, enabled = true) {
+  return useQuery({
+    queryKey: sharingKey(id ?? ""),
+    queryFn: ({ signal }) => api<FileSharing>(`/v1/attachments/${id}/sharing`, { signal }),
+    enabled: Boolean(id) && enabled,
+    staleTime: 0,
+    gcTime: 60_000,
+    retry: (n, e) => !(e instanceof ApiRequestError && [403, 404].includes(e.status)) && n < 1,
+  });
+}
+
+export function useSetFileSharing(id: string, ws: string | undefined) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: SetFileSharing) => api<FileSharing>(`/v1/attachments/${id}/sharing`, { method: "PUT", body }),
+    onSuccess: (s) => {
+      qc.setQueryData(sharingKey(id), s);
+      if (ws) void qc.invalidateQueries({ queryKey: qk.workspace(ws).filesAll() });
+    },
+  });
+}
+
+/** Copy a file into a conversation. The copy is a new file you own; send it in `attachment_ids`. */
+export function copyToConversation(attachmentId: string, conversationId: string) {
+  const body: CopyToConversation = { conversation_id: conversationId };
+  return api<Attachment>(`/v1/attachments/${attachmentId}/copy-to-conversation`, { method: "POST", body });
+}
+
+export function copyToTask(attachmentId: string, taskId: string) {
+  const body: AttachToTask = { task_id: taskId };
+  return api<Attachment>(`/v1/attachments/${attachmentId}/copy-to-task`, { method: "POST", body });
 }
 
 /* ---------- Upload ---------- */

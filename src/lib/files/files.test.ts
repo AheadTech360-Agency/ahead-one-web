@@ -112,6 +112,10 @@ describe("upload limits", () => {
 
 describe("files query", () => {
   const empty = { q: "", type: "", source: "", uploader: "" } as const;
+  it("asks for attachable files only in picker mode", () => {
+    assert.equal(buildFilesQuery({ ...empty, attachable: true }).attachable, true);
+    assert.equal(buildFilesQuery({ ...empty, attachable: false }).attachable, undefined);
+  });
   it("omits empty filters", () => {
     assert.deepEqual(buildFilesQuery({ ...empty }), {
       q: undefined,
@@ -120,6 +124,7 @@ describe("files query", () => {
       uploader: undefined,
       conversation_id: undefined,
       project_id: undefined,
+      attachable: undefined,
       cursor: undefined,
       limit: 40,
     });
