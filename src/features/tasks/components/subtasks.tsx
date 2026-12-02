@@ -3,17 +3,20 @@
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Plus } from "lucide-react";
+import { GripVertical, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ListStatus, Task, TaskDetail, UserSummary } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 import { AvatarStack } from "@/ui/avatar";
+import { ConfirmDialog } from "@/ui/dialog";
+import { IconButton } from "@/ui/icon-button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/ui/menu";
 import { Spinner } from "@/ui/spinner";
 import { toast } from "@/ui/toaster";
 import { errorMessage } from "@/lib/api/client";
-import { tk, useCreateTask, useUpdateTask } from "../api";
+import { tk, useCreateTask, useDeleteTask, useUpdateTask } from "../api";
 import type { Access } from "../lib/access";
 import { DUE_TONE_CLASS, dueTone, formatDue } from "../lib/dates";
 import { isDoneCategory } from "../lib/groups";
@@ -127,9 +130,22 @@ function SubtaskItem({ task, statuses, access, href }: { task: Task; statuses: L
     id: task.id,
     disabled: !access.canEdit,
   });
+  const update = useUpdateTask();
+  const del = useDeleteTask();
+  const [renaming, setRenaming] = useState(false);
+  const [draft, setDraft] = useState(task.title);
+  const [confirm, setConfirm] = useState(false);
   const status = statuses.find((s) => s.id === task.status_id);
   const done = isDoneCategory(status?.category) || Boolean(task.completed_at);
   const tone = dueTone(task);
+
+  function commit() {
+    const v = draft.trim();
+    setRenaming(false);
+    if (v && v !== task.title) update.mutate({ task, patch: { title: v }, failure: "Couldn't rename the subtask" });
+    else setDraft(task.title);
+  }
+
   return (
     <li
       ref={setNodeRef}
@@ -152,15 +168,72 @@ function SubtaskItem({ task, statuses, access, href }: { task: Task; statuses: L
         </button>
       )}
       <CompleteToggle task={task} statuses={statuses} disabled={!access.canChangeStatus(task)} size="sm" />
-      <Link
-        href={href}
-        scroll={false}
-        className={cn("min-w-0 flex-1 truncate text-13 hover:underline", done ? "text-fg-muted line-through" : "text-fg")}
-      >
-        {task.title}
-      </Link>
-      {task.due_at && <span className={cn("shrink-0 text-12", DUE_TONE_CLASS[tone])}>{formatDue(task)}</span>}
-      {task.assignees.length > 0 && <AvatarStack users={task.assignees} size="xs" max={2} />}
+      {renaming ? (
+        <input
+          autoFocus
+          aria-label="Subtask title"
+          value={draft}
+          maxLength={500}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commit();
+            if (e.key === "Escape") {
+              setDraft(task.title);
+              setRenaming(false);
+            }
+          }}
+          className="h-7 min-w-0 flex-1 rounded-xs bg-surface px-1.5 text-13 text-fg outline-none ring-1 ring-ring"
+        />
+      ) : (
+        <Link
+          href={href}
+          scroll={false}
+          className={cn("min-w-0 flex-1 truncate text-13 hover:underline", done ? "text-fg-muted line-through" : "text-fg")}
+        >
+          {task.title}
+        </Link>
+      )}
+      {task.due_at && !renaming && <span className={cn("shrink-0 text-12", DUE_TONE_CLASS[tone])}>{formatDue(task)}</span>}
+      {task.assignees.length > 0 && !renaming && <AvatarStack users={task.assignees} size="xs" max={2} />}
+      {access.canEdit && !renaming && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <IconButton
+              label={`Actions for ${task.title}`}
+              size="sm"
+              noTooltip
+              className="opacity-0 focus-visible:opacity-100 group-hover/s:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
+            >
+              <MoreHorizontal aria-hidden />
+            </IconButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              onSelect={() => {
+                setDraft(task.title);
+                setRenaming(true);
+              }}
+            >
+              <Pencil aria-hidden /> Rename
+            </DropdownMenuItem>
+            <DropdownMenuItem danger onSelect={() => setConfirm(true)}>
+              <Trash2 aria-hidden /> Delete subtask
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      <ConfirmDialog
+        open={confirm}
+        onOpenChange={setConfirm}
+        title={`Delete "${task.title}"?`}
+        description="Its comments and files are deleted with it."
+        confirmLabel="Delete subtask"
+        onConfirm={() => {
+          setConfirm(false);
+          del.mutate(task);
+        }}
+      />
     </li>
   );
 }
