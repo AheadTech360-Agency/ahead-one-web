@@ -19,12 +19,14 @@ import { ClientCards, ClientPicker, ClientStrip, ViewSwitch } from "./components
 import { ProjectPicker, ProjectStrip, ScopeSwitch, type ClientScope } from "./components/projects";
 import { KpiStrip, KpiTiles } from "./components/kpis";
 import { OwnerBlock } from "./components/owner-block";
+import { ChatsPanel } from "./components/chats-panel";
+import { chatsOf } from "../spaces-chat-contract";
 import { TaskListDialog } from "./components/task-list-dialog";
 import { DeltaChip, Legend, Panel } from "./components/primitives";
 import { TeamSkeleton } from "./components/skeletons";
 import { ActivityPanel, ProjectsPanel, TimelinePanel, WorkloadPanel } from "./components/work-panels";
 import type { ClientSummary, TeamDashboard } from "@/lib/api/types";
-import { kpiSpec, personSpec, projectSpec, unassignedSpec, type DashboardScope, type ListHandlers, type TaskListSpec } from "./lib/task-lists";
+import { chatsSpec, withoutChats, kpiSpec, personSpec, projectSpec, unassignedSpec, type DashboardScope, type ListHandlers, type TaskListSpec } from "./lib/task-lists";
 import {
   canSeeTeamDashboard,
   dashboardKind,
@@ -127,20 +129,24 @@ export function TeamHome() {
   // Every number below opens the complete list behind it, for what the dashboard is looking at right now.
   const [openList, setOpenList] = useState<TaskListSpec | null>(null);
   const { ids: privateIds } = usePersonal();
+  const chatProjectIds = useMemo(() => (d ? (chatsOf(d)?.projects ?? []).map((p) => p.project_id) : []), [d]);
+  // Chat task lists are counted in the Chats group only, so every other list leaves them out.
+  const hidden = useMemo(() => withoutChats(privateIds, chatProjectIds), [privateIds, chatProjectIds]);
   const scope = useMemo<DashboardScope>(() => {
     if (level === "project" && projectId) return { projectId, label: project?.name ?? d?.scope?.project_name ?? "this project" };
-    if (level === "client") return { projectIds: new Set(projects.map((p) => p.project_id)), label: client?.name ?? d?.scope?.space_name ?? undefined, exclude: privateIds };
-    return { exclude: privateIds };
-  }, [level, projectId, project, projects, client, d, privateIds]);
+    if (level === "client") return { projectIds: new Set(projects.map((p) => p.project_id)), label: client?.name ?? d?.scope?.space_name ?? undefined, exclude: hidden };
+    return { exclude: hidden };
+  }, [level, projectId, project, projects, client, d, hidden]);
   const lists = useMemo<ListHandlers>(
     () => ({
       kpi: (k) => setOpenList(kpiSpec(k, scope, new Date())),
       person: (u, k) => setOpenList(personSpec(u, k, scope, new Date())),
       unassigned: () => setOpenList(unassignedSpec(scope, new Date())),
       project: (p, k) => setOpenList(projectSpec(p, k, new Date())),
+      chats: (k, chat) => setOpenList(chatsSpec(k, chatProjectIds, new Date(), chat)),
       projects: () => document.getElementById(exec ? "exec-projects" : "ops-projects")?.scrollIntoView({ behavior: "smooth", block: "start" }),
     }),
-    [scope, exec],
+    [scope, exec, chatProjectIds],
   );
 
   return (
@@ -372,6 +378,12 @@ function Executive({ d, mode, level, onOpen, lists }: { d: TeamDashboard; mode: 
       {mode === "complete" && (
         <Panel title="Clients" count={d.clients.length} aside="Open a client for its own dashboard" id="exec-clients">
           <ClientCards clients={d.clients} onOpen={onOpen} />
+        </Panel>
+      )}
+
+      {mode === "complete" && chatsOf(d) && (
+        <Panel title="Chats" aside="Tasks kept in channel chats" id="exec-chats">
+          <ChatsPanel group={chatsOf(d)!} lists={lists} />
         </Panel>
       )}
 

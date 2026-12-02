@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { kpiSpec, narrow, personSpec, projectSpec, unassignedSpec } from "./task-lists.ts";
+import { chatsSpec, withoutChats, kpiSpec, narrow, personSpec, projectSpec, unassignedSpec } from "./task-lists.ts";
 
 const NOW = new Date("2026-12-02T12:00:00.000Z");
 const DAY = 24 * 60 * 60 * 1000;
@@ -107,5 +107,28 @@ describe("narrowing a fetched list", () => {
     const r = narrow([mt("1", "p", { completed_at: iso(-1) }), mt("2", "p", { completed_at: iso(-6) }), mt("3", "p", { completed_at: iso(-8) }), mt("4", "p", { completed_at: iso(-1) })], s);
     assert.deepEqual(r.items.map((x) => x.task.id), ["1", "2"]);
     assert.equal(r.exhausted, true);
+  });
+});
+
+describe("the Chats group", () => {
+  it("group figures cover only chat projects", () => {
+    const s = chatsSpec("open", ["c1", "c2"], NOW);
+    assert.equal(s.title, "Open tasks");
+    assert.ok(s.keep?.(mt("a", "c1")));
+    assert.ok(!s.keep?.(mt("b", "other")));
+    assert.match(s.description, /every chat/);
+  });
+
+  it("one chat asks the API for its project", () => {
+    const s = chatsSpec("overdue", ["c1"], NOW, { projectId: "c1", name: "design" });
+    assert.equal(s.query.project_id, "c1");
+    assert.equal(s.query.due_to, NOW.toISOString());
+    assert.match(s.description, /#design/);
+  });
+
+  it("keeps chat projects out of other lists", () => {
+    const ex = withoutChats(new Set(["p1"]), ["c1"]);
+    assert.deepEqual([...ex].sort(), ["c1", "p1"]);
+    assert.deepEqual([...withoutChats(undefined, [])], []);
   });
 });

@@ -143,4 +143,18 @@ export type ListHandlers = {
   project: (project: { id: string; name: string }, kind: "open" | "overdue") => void;
   /** The Active projects figure has no task list; it takes you to the projects panel. */
   projects: () => void;
+  /** The Chats group: one chat's figure, or the whole group's when `chat` is left out. */
+  chats: (kind: ListKind, chat?: { projectId: string; name: string }) => void;
 };
+
+/** The Chats group figures: every chat task, or (with `chat`) one chat's own list. */
+export function chatsSpec(kind: ListKind, projectIds: readonly string[], now: Date, chat?: { projectId: string; name: string }): TaskListSpec {
+  const scope: DashboardScope = chat ? { projectId: chat.projectId, label: `#${chat.name}` } : { projectIds: new Set(projectIds), label: "Chats" };
+  const spec = kpiSpec(kind, scope, now);
+  return { ...spec, key: `chats:${spec.key}`, description: chat ? `Tasks in the #${chat.name} chat.` : "Tasks across every chat with Tasks switched on." };
+}
+
+/** Chat task lists are not clients: their projects stay out of every other list on the dashboard. */
+export function withoutChats(exclude: ReadonlySet<string> | undefined, chatProjectIds: readonly string[]): ReadonlySet<string> {
+  return new Set([...(exclude ?? []), ...chatProjectIds]);
+}
