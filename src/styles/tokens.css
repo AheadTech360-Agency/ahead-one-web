@@ -95,8 +95,8 @@
   --band-line: #4a628f;
 
   /* The brand mark's two fills */
-  --mark-navy: #1d3c73;
-  --mark-green: #24b574;
+  --mark-navy: #012b7e;
+  --mark-green: #03b963;
 
   /* Elevation: only what floats gets a shadow. The brand lift is a hard offset, no blur. */
   --shadow-xs: 0 1px 2px rgb(20 22 26 / 0.05);
