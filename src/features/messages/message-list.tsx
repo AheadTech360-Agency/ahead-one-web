@@ -1,7 +1,7 @@
 "use client";
 
 import { isSameDay } from "date-fns";
-import { ArrowDown, CircleAlert, Copy, Hash, ListChecks, Lock, Pencil, Reply, RotateCw, Trash2 } from "lucide-react";
+import { ArrowDown, CircleAlert, Hash, Lock, RotateCw, Trash2 } from "lucide-react";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { errorMessage } from "@/lib/api/client";
 import type { Conversation, Message, ReadState, UserSummary } from "@/lib/api/types";
@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 import { ConfirmDialog } from "@/ui/dialog";
-import { IconButton } from "@/ui/icon-button";
+import { ContextMenu, ContextMenuTrigger } from "@/ui/menu";
 import { Skeleton } from "@/ui/skeleton";
 import { Spinner } from "@/ui/spinner";
 import { toast } from "@/ui/toaster";
@@ -32,6 +32,9 @@ import {
 } from "./format";
 import { Attachments, MessageText } from "./message-body";
 import { forwardedFrom, isForwarded, replyOf } from "./contract";
+import { ForwardDialog } from "./forward-dialog";
+import { messageActions, shouldOpenMessageMenu, type MessageActionId } from "./message-actions";
+import { MessageContextMenuContent, MessageToolbar } from "./message-menu";
 import { ForwardedLabel, ReplyQuote } from "./reply-quote";
 import { usePendingMessages, type PendingMessage } from "./stores";
 
@@ -91,6 +94,7 @@ function MessageRow({
   belowReceipt,
   onReply,
   onStartSelect,
+  onForward,
   selecting,
   selected,
   onToggleSelect,
@@ -113,6 +117,7 @@ function MessageRow({
   belowReceipt?: React.ReactNode;
   onReply: () => void;
   onStartSelect: () => void;
+  onForward: () => void;
   /** Selection mode: a checkbox on each message, clicks toggle. */
   selecting: boolean;
   selected: boolean;
@@ -128,10 +133,51 @@ function MessageRow({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const mentionsMe = Boolean(meId && m.body.includes(`<@${meId}>`));
   const decoded = useMemo(() => (editing ? decodeMentions(m.body, people) : null), [editing, m.body, people]);
+  const interactive = !m.deleted && !editing && !selecting;
+  // One list feeds the hover toolbar, the "..." menu and the right-click menu. Delete is author-only in the API.
+  const actions = messageActions({ hasText: Boolean(m.body), mine, canDelete: mine, link: null, canPin: false, pinned: false });
+
+  function run(id: MessageActionId) {
+    switch (id) {
+      case "reply":
+        return onReply();
+      case "copy-text":
+        return void navigator.clipboard
+          .writeText(plainBody(m.body, people))
+          .then(() => toast.success("Copied to clipboard"))
+          .catch(() => toast.error("Couldn't copy. Select the text and copy it instead."));
+      case "forward":
+        return onForward();
+      case "select":
+        return onStartSelect();
+      case "edit":
+        return onEdit();
+      case "delete":
+        return setConfirmDelete(true);
+      default:
+        return;
+    }
+  }
+
+  // Keep the browser menu for links, selected text and anything being typed into.
+  function guardContextMenu(e: React.MouseEvent<HTMLElement>) {
+    const t = e.target as HTMLElement;
+    const sel = typeof window !== "undefined" ? window.getSelection() : null;
+    const open = shouldOpenMessageMenu({
+      onLink: Boolean(t.closest?.("a[href]")),
+      hasSelection: Boolean(sel && !sel.isCollapsed && sel.toString().trim()),
+      inEditable: Boolean(t.closest?.("input, textarea, select, [contenteditable]:not([contenteditable=false])")),
+      busy: !interactive,
+    });
+    if (!open) e.stopPropagation();
+  }
 
   return (
+    <ContextMenu>
+    <ContextMenuTrigger asChild onContextMenuCapture={guardContextMenu}>
     <div
       data-message-id={m.id}
+      tabIndex={-1}
       data-selected={selecting ? selected : undefined}
       data-flash={flash || undefined}
       onClick={selecting && !m.deleted ? onToggleSelect : undefined}
@@ -210,46 +256,7 @@ function MessageRow({
       </div>
       {receipt && !m.deleted && !editing && <span className="mt-1.5 shrink-0 self-end pb-0.5 group-hover/row:invisible">{receipt}</span>}
 
-      {!m.deleted && !editing && !selecting && (
-        <div
-          className={cn(
-            "absolute -top-3.5 right-4 flex items-center gap-px rounded-sm border border-border bg-surface-raised p-0.5 shadow-xs",
-            "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 [@media(hover:none)]:hidden",
-          )}
-        >
-          <IconButton label="Reply" size="sm" className="size-6" onClick={onReply}>
-            <Reply aria-hidden />
-          </IconButton>
-          {m.body && (
-            <IconButton
-              label="Copy text"
-              size="sm"
-              className="size-6"
-              onClick={() => {
-                void navigator.clipboard
-                  .writeText(plainBody(m.body, people))
-                  .then(() => toast.success("Copied to clipboard"))
-                  .catch(() => toast.error("Couldn't copy. Select the text and copy it instead."));
-              }}
-            >
-              <Copy aria-hidden />
-            </IconButton>
-          )}
-          <IconButton label="Select messages" size="sm" className="size-6" onClick={onStartSelect}>
-            <ListChecks aria-hidden />
-          </IconButton>
-          {mine && (
-            <>
-              <IconButton label="Edit message" size="sm" className="size-6" onClick={onEdit}>
-                <Pencil aria-hidden />
-              </IconButton>
-              <IconButton label="Delete message" size="sm" className="size-6 hover:text-danger-text" onClick={() => setConfirmDelete(true)}>
-                <Trash2 aria-hidden />
-              </IconButton>
-            </>
-          )}
-        </div>
-      )}
+      {interactive && <MessageToolbar actions={actions} run={run} />}
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
@@ -265,6 +272,9 @@ function MessageRow({
         }
       />
     </div>
+    </ContextMenuTrigger>
+    {interactive && <MessageContextMenuContent actions={actions} run={run} />}
+    </ContextMenu>
   );
 }
 
@@ -425,6 +435,7 @@ export function MessageList({
   const scroller = useRef<HTMLDivElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const [atBottom, setAtBottom] = useState(true);
+  const [forwardId, setForwardId] = useState<string | null>(null);
   // Where "New" goes: the read position when this conversation opened.
   const [openedAt] = useState(() => new Date().toISOString());
   const [readAtOpen] = useState(() => (conversation.unread_count > 0 ? conversation.last_read_message_id : undefined));
@@ -600,6 +611,7 @@ export function MessageList({
                     belowReceipt={r.m.id === latestMineId && conversation.kind === "channel" ? <SeenBy readers={readers} /> : undefined}
                     onReply={() => onReply(r.m)}
                     onStartSelect={() => onStartSelect(r.m.id)}
+                    onForward={() => setForwardId(r.m.id)}
                     selecting={selecting}
                     selected={selected.includes(r.m.id)}
                     onToggleSelect={() => onToggleSelect(r.m.id)}
@@ -623,6 +635,12 @@ export function MessageList({
           })}
         </div>
       </div>
+      <ForwardDialog
+        open={forwardId !== null}
+        onOpenChange={(o) => !o && setForwardId(null)}
+        messageIds={forwardId ? [forwardId] : []}
+        onForwarded={() => setForwardId(null)}
+      />
       {!atBottom && (
         <button
           type="button"

@@ -1,5 +1,5 @@
 import type { ListStatus, Role, Task } from "@/lib/api/types";
-import { isDoneCategory } from "@/features/tasks/lib/groups";
+import { isDoneCategory } from "../tasks/lib/groups.ts";
 
 /** Only an Owner can switch Tasks on or off for a chat. */
 export const canToggleChatTasks = (role: Role | undefined): boolean => role === "owner";
