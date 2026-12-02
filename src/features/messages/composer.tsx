@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, AtSign, Bold, CircleAlert, Code, FileText, Italic, List, ListOrdered, Paperclip, RotateCw, X } from "lucide-react";
+import { ArrowUp, AtSign, Bold, CircleAlert, Code, FileText, Italic, List, ListOrdered, RotateCw, X } from "lucide-react";
 import {
   forwardRef,
   useCallback,
@@ -20,12 +20,14 @@ import { Button } from "@/ui/button";
 import { IconButton } from "@/ui/icon-button";
 import { Spinner } from "@/ui/spinner";
 import { toast } from "@/ui/toaster";
+import { ChooseFilesForChat } from "@/features/files/choose-files-targets";
 import { RecordIconButton } from "@/features/recorder/record-button";
 import { useRealtimeSend } from "@/features/realtime/provider";
 import { VOICE_ENABLED } from "@/features/voice/contract";
 import { useVoiceMessage } from "@/features/voice/voice-composer";
 import { ACCEPT, checkFile } from "@/lib/files/limits";
 import { MAX_ATTACHMENTS, uploadAttachment } from "./api";
+import { AttachMenu } from "./attach-menu";
 import { displayName, encodeMentions, formatBytes } from "./format";
 import { continueList, toggleList, toggleMark } from "./markdown";
 
@@ -42,7 +44,10 @@ const TYPING_EVERY = 2_000;
 
 type Upload = {
   key: string;
-  file: File;
+  /** What the chip shows. For an upload this is the File; for a file picked from Files, its name and size. */
+  file: { name: string; size: number };
+  /** The File to retry with (uploads only). */
+  source?: File;
   progress: number;
   status: "uploading" | "done" | "error";
   attachment?: Attachment;
@@ -111,6 +116,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     isEdit ? new Map(initialMentions) : new Map(drafts.get(conversationId)?.mentions ?? []),
   );
   const [uploads, setUploads] = useState<Upload[]>([]);
+  const [choosing, setChoosing] = useState(false);
   const [popup, setPopup] = useState<{ query: string; start: number } | null>(null);
   const [highlight, setHighlight] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -193,7 +199,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     const controller = new AbortController();
     setUploads((u) => {
       const existing = u.find((x) => x.key === key);
-      const item: Upload = { key, file, progress: 0, status: "uploading", controller };
+      const item: Upload = { key, file, source: file, progress: 0, status: "uploading", controller };
       return existing ? u.map((x) => (x.key === key ? item : x)) : [...u, item];
     });
     const patch = (p: Partial<Upload>) => setUploads((u) => u.map((x) => (x.key === key ? { ...x, ...p } : x)));
@@ -203,6 +209,26 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
         if (e instanceof DOMException && e.name === "AbortError") return;
         patch({ status: "error", error: errorMessage(e, "The upload didn't finish.") });
       });
+  }
+
+  /** A file picked from Files was copied into this chat: show it as an attachment that is already uploaded. */
+  function addCopied(attachment: Attachment) {
+    setUploads((u) =>
+      u.length >= MAX_ATTACHMENTS
+        ? u
+        : [
+            ...u,
+            {
+              key: `copy-${attachment.id}`,
+              file: { name: attachment.filename, size: attachment.size_bytes },
+              progress: 1,
+              status: "done",
+              attachment,
+              controller: new AbortController(),
+            },
+          ],
+    );
+    area.current?.focus();
   }
 
   function removeUpload(key: string) {
@@ -434,7 +460,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
                   </span>
                 </span>
                 {u.status === "error" && (
-                  <IconButton label={`Retry ${u.file.name}`} size="sm" className="size-6" onClick={() => startUpload(u.file, u.key)}>
+                  <IconButton label={`Retry ${u.file.name}`} size="sm" className="size-6" onClick={() => u.source && startUpload(u.source, u.key)}>
                     <RotateCw aria-hidden />
                   </IconButton>
                 )}
@@ -478,9 +504,14 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
         <div className="flex items-center gap-1 px-1.5 pb-1.5">
           {!isEdit && (
             <>
-              <IconButton label="Attach files" size="sm" onClick={() => fileInput.current?.click()} disabled={disabled}>
-                <Paperclip aria-hidden />
-              </IconButton>
+              <AttachMenu disabled={disabled} onUpload={() => fileInput.current?.click()} onChoose={() => setChoosing(true)} />
+              <ChooseFilesForChat
+                conversationId={conversationId}
+                room={MAX_ATTACHMENTS - uploads.length}
+                open={choosing && uploads.length < MAX_ATTACHMENTS}
+                onOpenChange={setChoosing}
+                onAdded={addCopied}
+              />
               <input
                 ref={fileInput}
                 type="file"

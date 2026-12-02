@@ -1,15 +1,19 @@
 "use client";
 
-import { Download, Paperclip, Play, Trash2, Upload } from "lucide-react";
+import { Download, Eye, FolderSearch, Paperclip, Play, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { errorMessage } from "@/lib/api/client";
 import type { Attachment, UserSummary } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
+import { Button } from "@/ui/button";
 import { ConfirmDialog } from "@/ui/dialog";
 import { IconButton } from "@/ui/icon-button";
 import { Spinner } from "@/ui/spinner";
 import { toast } from "@/ui/toaster";
+import { ChooseFilesForTask } from "@/features/files/choose-files-targets";
 import { PlayerDialog } from "@/features/files/media-player";
+import { useFileViewer } from "@/features/files/viewer/file-viewer";
+import { canPreview } from "@/features/files/viewer/kind";
 import { FileTypeTile, isPlayable, RecordingMeta } from "@/features/files/parts";
 import { RecordButton } from "@/features/recorder/record-button";
 import { ACCEPT, formatBytes } from "@/lib/files/limits";
@@ -39,6 +43,9 @@ export function Attachments({
   const [confirm, setConfirm] = useState<Attachment | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [playing, setPlaying] = useState<Attachment | null>(null);
+  const viewer = useFileViewer();
+  const images = attachments.filter((a) => a.mime.startsWith("image/"));
+  const [choosing, setChoosing] = useState(false);
 
   function send(files: FileList | File[]) {
     for (const file of Array.from(files)) {
@@ -99,14 +106,17 @@ export function Attachments({
           {attachments.map((a) => {
             const removable = canManage || (canUpload && a.uploader?.id === me?.id);
             const playable = isPlayable(a.mime);
+            const previewable = canPreview(a.mime, a.filename);
+            const isImage = a.mime.startsWith("image/");
+            const open = () => (isImage ? viewer.open(images, images.indexOf(a)) : previewable ? viewer.open([a]) : playable ? setPlaying(a) : void download(a));
             return (
               <li key={a.id} className="group/a flex min-h-11 items-center gap-2.5 rounded-sm px-1.5 py-1 hover:bg-surface-sunken">
                 <FileTypeTile a={a} className="size-7 [&_svg]:size-4" />
                 <button
                   type="button"
-                  onClick={() => (playable ? setPlaying(a) : void download(a))}
+                  onClick={open}
                   className="min-w-0 flex-1 text-left focus-visible:outline-2 focus-visible:outline-ring"
-                  title={`${playable ? "Open" : "Download"} ${a.filename}`}
+                  title={`${playable || previewable ? "Open" : "Download"} ${a.filename}`}
                 >
                   <span className="block truncate text-13 text-fg hover:underline">{a.filename}</span>
                   {a.kind === "recording" && <RecordingMeta a={a} className="-mt-0.5" />}
@@ -114,7 +124,12 @@ export function Attachments({
                 <span className="hidden shrink-0 text-12 text-fg-faint sm:inline tabular">
                   {formatBytes(a.size_bytes)}, {relativeTime(a.created_at)}
                 </span>
-                {playable && !a.mime.startsWith("image/") && (
+                {previewable && (
+                  <IconButton label={`Preview ${a.filename}`} size="sm" onClick={open}>
+                    <Eye aria-hidden />
+                  </IconButton>
+                )}
+                {playable && !isImage && (
                   <IconButton label={`Play ${a.filename}`} size="sm" onClick={() => setPlaying(a)}>
                     <Play aria-hidden />
                   </IconButton>
@@ -161,6 +176,9 @@ export function Attachments({
             <span className="ml-1.5 text-12 text-fg-faint">Up to 25 MB each, video and audio 100 MB</span>
           </span>
         </button>
+        <Button variant="secondary" size="md" className={cn("shrink-0 self-center", empty && "h-14 self-stretch")} onClick={() => setChoosing(true)} data-testid="task-choose-files">
+          <FolderSearch aria-hidden /> Choose from files
+        </Button>
         <RecordButton
           target={{ kind: "task", taskId, title: taskTitle }}
           size="md"
@@ -185,7 +203,9 @@ export function Attachments({
           e.target.value = "";
         }}
       />
+      {canUpload && <ChooseFilesForTask taskId={taskId} open={choosing} onOpenChange={setChoosing} />}
       <PlayerDialog a={playing} onOpenChange={(o) => !o && setPlaying(null)} />
+      {viewer.node}
       <ConfirmDialog
         open={Boolean(confirm)}
         onOpenChange={(o) => !o && setConfirm(null)}
