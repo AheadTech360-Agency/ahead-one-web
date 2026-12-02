@@ -259,3 +259,51 @@ export function toggleMark(value: string, start: number, end: number, mark: stri
   }
   return { value: before + mark + picked + mark + after, start: start + n, end: end + n };
 }
+
+const BULLET_PREFIX = /^\s{0,3}[-*•]\s+/;
+const NUMBER_PREFIX = /^\s{0,3}\d{1,3}[.)]\s+/;
+
+/**
+ * Turn the selected lines into a bulleted or numbered list, or back into plain lines when they already are
+ * that kind of list. A caret with nothing selected works on its own line.
+ */
+export function toggleList(value: string, start: number, end: number, ordered: boolean): { value: string; start: number; end: number } {
+  const lineStart = start <= 0 ? 0 : value.lastIndexOf("\n", start - 1) + 1;
+  const nl = value.indexOf("\n", Math.max(end, lineStart));
+  const lineEnd = nl === -1 ? value.length : nl;
+  const lines = value.slice(lineStart, lineEnd).split("\n");
+  if (lines.length === 1 && lines[0].trim() === "") {
+    // an empty line: start a list here, with the caret after the marker
+    const marker = ordered ? "1. " : "- ";
+    const at = lineStart + marker.length;
+    return { value: value.slice(0, lineStart) + marker + value.slice(lineEnd), start: at, end: at };
+  }
+  const mine = ordered ? NUMBER_PREFIX : BULLET_PREFIX;
+  const other = ordered ? BULLET_PREFIX : NUMBER_PREFIX;
+  const filled = lines.filter((l) => l.trim() !== "");
+  const allMine = filled.length > 0 && filled.every((l) => mine.test(l));
+  let n = 0;
+  const out = lines.map((l) => {
+    if (allMine) return l.replace(mine, "");
+    if (l.trim() === "") return l;
+    n += 1;
+    return `${ordered ? `${n}. ` : "- "}${l.replace(mine, "").replace(other, "")}`;
+  });
+  const text = out.join("\n");
+  return { value: value.slice(0, lineStart) + text + value.slice(lineEnd), start: lineStart, end: lineStart + text.length };
+}
+
+/**
+ * Shift+Enter inside a list: start the next item with the same marker (numbers count up). On an empty
+ * item it ends the list instead. Returns null when the caret is not on a list line.
+ */
+export function continueList(value: string, caret: number): { value: string; caret: number } | null {
+  if (caret <= 0) return null;
+  const lineStart = value.lastIndexOf("\n", caret - 1) + 1;
+  const m = /^(\s{0,3})([-*•]|(\d{1,3})([.)]))\s+(.*)$/.exec(value.slice(lineStart, caret));
+  if (!m) return null;
+  if (m[5].trim() === "") return { value: value.slice(0, lineStart) + value.slice(caret), caret: lineStart };
+  const marker = m[3] ? `${Number(m[3]) + 1}${m[4]}` : m[2];
+  const insert = `\n${m[1]}${marker} `;
+  return { value: value.slice(0, caret) + insert + value.slice(caret), caret: caret + insert.length };
+}

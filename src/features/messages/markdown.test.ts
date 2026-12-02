@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { parseInline, parseMarkdown, plainText, safeHref, toggleMark } from "./markdown.ts";
+import { continueList, parseInline, parseMarkdown, plainText, safeHref, toggleList, toggleMark } from "./markdown.ts";
 
 const ID = "8c41d0a7-2e93-4b5f-a6c8-71e2f3d4c5b6";
 const t = (text: string) => ({ kind: "text", text });
@@ -138,5 +138,37 @@ describe("formatting shortcuts", () => {
   });
   it("with nothing selected, puts the caret between the marks", () => {
     assert.deepEqual(toggleMark("ab", 1, 1, "`"), { value: "a``b", start: 2, end: 2 });
+  });
+});
+
+describe("list shortcuts", () => {
+  it("makes lines into a bulleted or numbered list, and back", () => {
+    assert.deepEqual(toggleList("a\nb\nc", 0, 5, false).value, "- a\n- b\n- c");
+    assert.deepEqual(toggleList("a\nb", 0, 3, true).value, "1. a\n2. b");
+    assert.deepEqual(toggleList("- a\n- b", 0, 7, false).value, "a\nb");
+    assert.deepEqual(toggleList("1. a\n2. b", 0, 9, true).value, "a\nb");
+  });
+  it("switches between bullets and numbers", () => {
+    assert.deepEqual(toggleList("- a\n- b", 0, 7, true).value, "1. a\n2. b");
+    assert.deepEqual(toggleList("1. a\n2. b", 0, 9, false).value, "- a\n- b");
+  });
+  it("only touches the lines the selection reaches, and skips blank ones", () => {
+    assert.deepEqual(toggleList("x\ny\nz", 2, 3, false).value, "x\n- y\nz");
+    assert.deepEqual(toggleList("a\n\nb", 0, 4, false).value, "- a\n\n- b");
+    assert.deepEqual(toggleList("", 0, 0, false), { value: "- ", start: 2, end: 2 });
+    assert.deepEqual(toggleList("a\n", 2, 2, true), { value: "a\n1. ", start: 5, end: 5 });
+  });
+  it("a caret with no selection works on its own line", () => {
+    assert.deepEqual(toggleList("one\ntwo", 5, 5, false).value, "one\n- two");
+  });
+  it("Shift+Enter continues a list, counts up, and ends it on an empty item", () => {
+    assert.deepEqual(continueList("- first", 7), { value: "- first\n- ", caret: 10 });
+    assert.deepEqual(continueList("1. first", 8), { value: "1. first\n2. ", caret: 12 });
+    assert.deepEqual(continueList("- first\n- ", 10), { value: "- first\n", caret: 8 });
+    assert.deepEqual(continueList("plain text", 10), null);
+    assert.deepEqual(continueList("- a", 0), null);
+  });
+  it("continues in the middle of a line by splitting it", () => {
+    assert.deepEqual(continueList("- ab", 3), { value: "- a\n- b", caret: 6 });
   });
 });

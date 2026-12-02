@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, AtSign, CircleAlert, FileText, Paperclip, RotateCw, X } from "lucide-react";
+import { ArrowUp, AtSign, Bold, CircleAlert, Code, FileText, Italic, List, ListOrdered, Paperclip, RotateCw, X } from "lucide-react";
 import {
   forwardRef,
   useCallback,
@@ -27,7 +27,15 @@ import { useVoiceMessage } from "@/features/voice/voice-composer";
 import { ACCEPT, checkFile } from "@/lib/files/limits";
 import { MAX_ATTACHMENTS, uploadAttachment } from "./api";
 import { displayName, encodeMentions, formatBytes } from "./format";
-import { toggleMark } from "./markdown";
+import { continueList, toggleList, toggleMark } from "./markdown";
+
+const FORMAT_BUTTONS = [
+  { label: "Bold (Ctrl+B)", kind: "mark", mark: "**", Icon: Bold },
+  { label: "Italic (Ctrl+I)", kind: "mark", mark: "*", Icon: Italic },
+  { label: "Code (Ctrl+E)", kind: "mark", mark: "`", Icon: Code },
+  { label: "Bulleted list", kind: "list", ordered: false, Icon: List },
+  { label: "Numbered list", kind: "list", ordered: true, Icon: ListOrdered },
+] as const;
 
 const MAX_LEN = 4000;
 const TYPING_EVERY = 2_000;
@@ -296,6 +304,15 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
       });
       return;
     }
+    if (e.key === "Enter" && e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && e.currentTarget.selectionStart === e.currentTarget.selectionEnd) {
+      const r = continueList(e.currentTarget.value, e.currentTarget.selectionStart);
+      if (r) {
+        e.preventDefault();
+        setText(r.value);
+        requestAnimationFrame(() => area.current?.setSelectionRange(r.caret, r.caret));
+        return;
+      }
+    }
     if (e.key === "Enter" && !e.shiftKey && !e.altKey) {
       e.preventDefault();
       submit();
@@ -497,6 +514,30 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
               </IconButton>
             </>
           )}
+          {!isEdit && <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />}
+          {FORMAT_BUTTONS.map((f) => (
+            <IconButton
+              key={f.label}
+              label={f.label}
+              size="sm"
+              disabled={disabled}
+              onClick={() => {
+                const el = area.current;
+                if (!el) return;
+                const r =
+                  f.kind === "mark"
+                    ? toggleMark(el.value, el.selectionStart, el.selectionEnd, f.mark)
+                    : toggleList(el.value, el.selectionStart, el.selectionEnd, f.ordered);
+                setText(r.value);
+                requestAnimationFrame(() => {
+                  el.focus();
+                  el.setSelectionRange(r.start, r.end);
+                });
+              }}
+            >
+              <f.Icon aria-hidden />
+            </IconButton>
+          ))}
           <span className="min-w-0 flex-1" />
           {remaining < 200 && (
             <span className={cn("px-1 text-11 tabular", remaining < 0 ? "font-medium text-danger-text" : "text-fg-faint")} aria-live="polite">
