@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useShell } from "@/components/shell/shell-context";
 import { FilesSummaryStrip } from "./components/files-strip";
 import { TaskSlideOver } from "@/features/tasks/components/task-slide-over";
+import { usePersonal } from "@/features/personal/api";
 import { errorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/lib/workspace";
@@ -125,11 +126,12 @@ export function TeamHome() {
 
   // Every number below opens the complete list behind it, for what the dashboard is looking at right now.
   const [openList, setOpenList] = useState<TaskListSpec | null>(null);
+  const { ids: privateIds } = usePersonal();
   const scope = useMemo<DashboardScope>(() => {
     if (level === "project" && projectId) return { projectId, label: project?.name ?? d?.scope?.project_name ?? "this project" };
-    if (level === "client") return { projectIds: new Set(projects.map((p) => p.project_id)), label: client?.name ?? d?.scope?.space_name ?? undefined };
-    return {};
-  }, [level, projectId, project, projects, client, d]);
+    if (level === "client") return { projectIds: new Set(projects.map((p) => p.project_id)), label: client?.name ?? d?.scope?.space_name ?? undefined, exclude: privateIds };
+    return { exclude: privateIds };
+  }, [level, projectId, project, projects, client, d, privateIds]);
   const lists = useMemo<ListHandlers>(
     () => ({
       kpi: (k) => setOpenList(kpiSpec(k, scope, new Date())),

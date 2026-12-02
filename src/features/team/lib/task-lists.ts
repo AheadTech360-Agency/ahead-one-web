@@ -26,6 +26,8 @@ export type DashboardScope = {
   label?: string;
   projectId?: string;
   projectIds?: ReadonlySet<string>;
+  /** People's private projects. Team figures never count them, so the lists behind the figures leave them out too. */
+  exclude?: ReadonlySet<string>;
 };
 
 export type ListKind = "open" | "overdue" | "done";
@@ -34,7 +36,11 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 function inScope(scope: DashboardScope): ((t: MyTask) => boolean) | undefined {
   const ids = scope.projectIds;
-  return ids ? (t) => ids.has(t.task.project_id) : undefined;
+  const out = scope.exclude && scope.exclude.size > 0 ? scope.exclude : undefined;
+  if (ids && out) return (t) => ids.has(t.task.project_id) && !out.has(t.task.project_id);
+  if (ids) return (t) => ids.has(t.task.project_id);
+  if (out) return (t) => !out.has(t.task.project_id);
+  return undefined;
 }
 
 function both(a: ((t: MyTask) => boolean) | undefined, b: ((t: MyTask) => boolean) | undefined) {
@@ -43,7 +49,8 @@ function both(a: ((t: MyTask) => boolean) | undefined, b: ((t: MyTask) => boolea
 }
 
 const scopeKey = (scope: DashboardScope) =>
-  scope.projectId ? `project=${scope.projectId}` : scope.projectIds ? `projects=${[...scope.projectIds].sort().join(",")}` : "all";
+  (scope.projectId ? `project=${scope.projectId}` : scope.projectIds ? `projects=${[...scope.projectIds].sort().join(",")}` : "all") +
+  (scope.exclude && scope.exclude.size > 0 ? `;without=${[...scope.exclude].sort().join(",")}` : "");
 
 const where = (scope: DashboardScope) => (scope.label ? ` in ${scope.label}` : "");
 

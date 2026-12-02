@@ -77,6 +77,23 @@ describe("what each dashboard number asks for", () => {
   });
 });
 
+describe("private tasks stay out of team lists", () => {
+  it("drops tasks in private projects, so the list matches the figure it came from", () => {
+    const s = kpiSpec("open", { exclude: new Set(["mine"]) }, NOW);
+    const r = narrow([mt("1", "p1"), mt("2", "mine"), mt("3", "p2")], s);
+    assert.deepEqual(r.items.map((x) => x.task.id), ["1", "3"]);
+  });
+  it("works together with a client scope and with the unassigned list", () => {
+    const scope = { projectIds: new Set(["p1", "mine"]), exclude: new Set(["mine"]) };
+    assert.deepEqual(narrow([mt("1", "p1"), mt("2", "mine"), mt("3", "p2")], kpiSpec("open", scope, NOW)).items.map((x) => x.task.id), ["1"]);
+    assert.deepEqual(narrow([mt("1", "p1"), mt("2", "mine")], unassignedSpec({ exclude: new Set(["mine"]) }, NOW)).items.map((x) => x.task.id), ["1"]);
+  });
+  it("lists with and without the exclusion do not share a cache key", () => {
+    assert.notEqual(kpiSpec("open", {}, NOW).key, kpiSpec("open", { exclude: new Set(["x"]) }, NOW).key);
+    assert.equal(kpiSpec("open", { exclude: new Set() }, NOW).key, kpiSpec("open", {}, NOW).key);
+  });
+});
+
 describe("narrowing a fetched list", () => {
   it("keeps the right tasks in order", () => {
     const s = kpiSpec("open", { projectIds: new Set(["p1"]) }, NOW);
