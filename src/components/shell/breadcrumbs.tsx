@@ -32,7 +32,7 @@ function fromTree(tree: TreeSpace[] | undefined, kind: "p" | "l", id: string): C
     }
     for (const p of s.projects) {
       if (kind === "p" && p.id === id) {
-        return [{ label: s.name, color: s.color }, { label: p.name, color: p.color }];
+        return [{ label: s.name, href: `/s/${s.id}`, color: s.color }, { label: p.name, color: p.color }];
       }
       const l = p.lists.find((x) => x.id === id);
       if (kind === "l" && l) {
@@ -54,6 +54,10 @@ export function useCrumbs(): Crumb[] {
   if (STATIC[pathname]) return STATIC[pathname];
   const [, seg, id] = pathname.split("/");
   if ((seg === "p" || seg === "l") && id) return fromTree(tree.data, seg, id);
+  if (seg === "s" && id) {
+    const s = tree.data?.find((x) => x.id === id);
+    return [{ label: s?.name ?? "Client", color: s?.color }];
+  }
   if (seg === "t") return [{ label: "Task" }];
   if (seg === "messages") return [{ label: "Messages", href: "/messages" }, { label: "Conversation" }];
   return [{ label: "AheadOne" }];

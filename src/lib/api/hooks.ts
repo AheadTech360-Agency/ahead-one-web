@@ -230,6 +230,16 @@ export function useRenameNode(ws: string) {
   });
 }
 
+/** Change a space's name and colour. The sidebar and the space page both read the tree, so it is refetched. */
+export function useUpdateSpace(ws: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; name?: string; color?: string }) =>
+      api<Space>(`/v1/spaces/${id}`, { method: "PATCH", body }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["ws", ws, "tree"] }),
+  });
+}
+
 export function useArchiveNode(ws: string) {
   const qc = useQueryClient();
   return useMutation({

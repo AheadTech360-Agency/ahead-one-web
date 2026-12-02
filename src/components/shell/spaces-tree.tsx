@@ -67,6 +67,7 @@ function buildModel(data: TreeSpace[]): TNode[] {
     level: 1,
     color: space.color,
     shape: "square",
+    href: `/s/${space.id}`,
     expandable: true,
     children: space.projects.map((p) => ({
       kind: "project",
