@@ -1,0 +1,58 @@
+/*
+ * The transparent text over each PDF page: lets people select and copy text, and carries search
+ * highlights. These rules are the text-layer part of pdf.js's own viewer stylesheet.
+ */
+.pdf-text-layer {
+  color-scheme: only light;
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-align: initial;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  z-index: 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.pdf-text-layer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0 0;
+  user-select: text;
+}
+.pdf-text-layer > :not(.markedContent),
+.pdf-text-layer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.pdf-text-layer .markedContent {
+  display: contents;
+}
+.pdf-text-layer ::selection {
+  background: rgb(36 120 255 / 0.3);
+  color: transparent;
+}
+.pdf-text-layer mark {
+  color: transparent;
+}
+.pdf-text-layer .pdf-hit {
+  background: rgb(250 204 21 / 0.5);
+  border-radius: 2px;
+}
+.pdf-text-layer .pdf-hit-active {
+  background: rgb(249 115 22 / 0.65);
+  outline: 2px solid rgb(249 115 22);
+}
