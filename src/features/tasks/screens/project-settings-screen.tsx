@@ -162,6 +162,11 @@ function Row({ id, title, description, children }: { id: string; title: string; 
 
 function GeneralPanel({ project, editable }: { project: Project; editable: boolean }) {
   const update = useUpdateProject(project.id);
+  const { workspaceId, role } = useWorkspace();
+  const tree = useTree(workspaceId);
+  const spaces = (tree.data ?? []).filter((s) => !s.personal && (!s.archived || s.id === project.space_id));
+  // Moving a project between clients needs management access to the clients (the API enforces it too).
+  const canMove = editable && roleAtLeast(role, "management") && spaces.length > 1;
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -198,6 +203,25 @@ function GeneralPanel({ project, editable }: { project: Project; editable: boole
       <Field label="Description" optional>
         <Textarea value={description} disabled={!editable} maxLength={2000} rows={3} onChange={(e) => setDescription(e.target.value)} />
       </Field>
+      {canMove && (
+        <Field label="Client" hint="Move this project, its lists and tasks to another client.">
+          <Select
+            value={project.space_id}
+            onValueChange={(v) =>
+              v !== project.space_id &&
+              update.mutate(
+                { space_id: v },
+                {
+                  onSuccess: () => toast.success(`Moved to ${spaces.find((x) => x.id === v)?.name ?? "the client"}`),
+                  onError: (err) => toast.error("Couldn't move the project", { description: errorMessage(err) }),
+                },
+              )
+            }
+            options={spaces.map((x) => ({ value: x.id, label: x.name }))}
+            disabled={update.isPending}
+          />
+        </Field>
+      )}
       <div className="flex flex-col gap-1.5">
         <span className="text-13 font-medium text-fg" id="color-label">
           Colour
@@ -211,7 +235,7 @@ function GeneralPanel({ project, editable }: { project: Project; editable: boole
               aria-checked={project.color === c}
               aria-label={c}
               disabled={!editable}
-              onClick={() => update.mutate({ color: c })}
+              onClick={() => update.mutate({ color: c }, { onError: (err) => toast.error("Couldn't change the colour", { description: errorMessage(err) }) })}
               className="relative size-7 rounded-full ring-offset-2 ring-offset-surface-sunken transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:hover:scale-100 aria-checked:ring-2 aria-checked:ring-fg"
               style={{ backgroundColor: c }}
             >
@@ -237,7 +261,7 @@ function GeneralPanel({ project, editable }: { project: Project; editable: boole
               role="radio"
               aria-checked={project.visibility === o.v}
               disabled={!editable}
-              onClick={() => project.visibility !== o.v && update.mutate({ visibility: o.v })}
+              onClick={() => project.visibility !== o.v && update.mutate({ visibility: o.v }, { onError: (err) => toast.error("Couldn't change who can see it", { description: errorMessage(err) }) })}
               className={cn(
                 "flex items-start gap-2.5 rounded-md border bg-surface p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default",
                 project.visibility === o.v ? "border-accent ring-1 ring-accent" : "border-border hover:border-border-strong",
