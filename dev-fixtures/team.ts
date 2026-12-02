@@ -142,6 +142,7 @@ export function teamDashboard(who: Who, spaceId?: string, projectId?: string): T
   const sc = (n: number) => Math.max(0, Math.round(n * (scope ? share * 1.6 : 1)));
   const tl = scope ? scopeTimeline(scope) : TIMELINE_ALL;
   const base: TeamDashboard = {
+    chats: null,
     totals: {
       open_tasks: sum("open"),
       overdue_tasks: sum("overdue"),

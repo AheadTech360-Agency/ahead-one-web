@@ -93,6 +93,7 @@ export function withPersonalSpace(
     color: pp.project.color,
     archived: false,
     personal: true,
+    visibility: "private",
     projects: [
       {
         id: pp.project.id,

@@ -5,8 +5,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 import { STALE } from "@/lib/cache/stale";
-import type { ProjectPermission, UserSummary } from "@/lib/api/types";
-import type { SpaceMember } from "../spaces-chat-contract";
+import type { ProjectPermission, SpaceMember, UserSummary } from "@/lib/api/types";
 
 export const spaceMembersKey = (spaceId: string) => ["space", spaceId, "members"] as const;
 

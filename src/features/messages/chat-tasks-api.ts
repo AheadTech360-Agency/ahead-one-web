@@ -3,8 +3,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 import { STALE } from "@/lib/cache/stale";
-import type { Conversation } from "@/lib/api/types";
-import type { ChatTasks } from "../spaces-chat-contract";
+import type { ChatTasks, Conversation } from "@/lib/api/types";
 import { updateConversation } from "./cache";
 
 export const chatTasksKey = (id: string) => ["chat", id, "tasks"] as const;
@@ -29,7 +28,7 @@ export function useSetChatTasks(id: string) {
     mutationFn: (enabled: boolean) => api<ChatTasks>(`/v1/conversations/${id}/tasks-enabled`, { method: "PUT", body: { enabled } }),
     onSuccess: (r) => {
       qc.setQueryData(chatTasksKey(id), r);
-      const patch = (c: Conversation) => ({ ...c, tasks_enabled: r.enabled, tasks_project_id: r.project_id, tasks_list_id: r.list_id }) as Conversation;
+      const patch = (c: Conversation) => ({ ...c, tasks_enabled: r.enabled, tasks_project_id: r.project_id, tasks_list_id: r.list_id });
       updateConversation(qc, id, patch);
       qc.setQueryData<Conversation>(["chat", id, "detail"], (c) => (c ? patch(c) : c));
       void qc.invalidateQueries({ queryKey: ["ws"], predicate: (q) => q.queryKey[2] === "team-dashboard" });

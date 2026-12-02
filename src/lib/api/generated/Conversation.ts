@@ -15,4 +15,16 @@ muted: boolean,
 /**
  * When the caller pinned this conversation to the top of their list (null when it is not pinned).
  */
-pinned_at: string | null, created_at: string, };
+pinned_at: string | null, 
+/**
+ * An Owner switched Tasks on for this chat: show its tasks tab. Off keeps the data hidden.
+ */
+tasks_enabled: boolean, 
+/**
+ * The chat's hidden project, while Tasks is on. Use it with the ordinary task endpoints.
+ */
+tasks_project_id: string | null, 
+/**
+ * The chat's single task list, while Tasks is on (`/v1/lists/{id}/tasks`, `/statuses`).
+ */
+tasks_list_id: string | null, created_at: string, };

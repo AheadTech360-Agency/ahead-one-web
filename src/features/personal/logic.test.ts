@@ -18,6 +18,7 @@ const space = (id: string, personal: boolean, archived = false): TreeSpace => ({
   id,
   name: personal ? "My private tasks" : `Client ${id}`,
   color: "#123456",
+  visibility: "workspace",
   archived,
   personal,
   projects: [

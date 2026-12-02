@@ -29,7 +29,6 @@ import {
 import { CHANNEL_NAME, displayName, normalizeChannelName } from "./format";
 import { PersonList } from "./person-picker";
 import { Switch } from "@/ui/checkbox";
-import { tasksEnabledOf } from "../spaces-chat-contract";
 import { canToggleChatTasks } from "./chat-tasks";
 import { useSetChatTasks } from "./chat-tasks-api";
 
@@ -200,7 +199,7 @@ export function ChannelDetails({
             <Switch
               label="Tasks"
               description="Show a task list in this chat. Everyone in the channel can add and update tasks. Turning it off hides them; nothing is deleted."
-              checked={tasksEnabledOf(c)}
+              checked={c.tasks_enabled}
               disabled={setTasks.isPending}
               onCheckedChange={(on) =>
                 setTasks.mutate(on, { onError: (e) => toast.error(on ? "Couldn't turn on Tasks" : "Couldn't turn off Tasks", { description: errorMessage(e) }) })

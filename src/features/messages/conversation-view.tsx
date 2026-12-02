@@ -10,7 +10,6 @@ import type { Conversation, Message } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/lib/workspace";
 import { useStoredState } from "@/lib/hooks/use-stored-state";
-import { tasksEnabledOf } from "../spaces-chat-contract";
 import { canToggleChatTasks } from "./chat-tasks";
 import { useSetChatTasks } from "./chat-tasks-api";
 import { ChatTasksPanel } from "./chat-tasks-panel";
@@ -57,7 +56,7 @@ function ConversationMenu({ c }: { c: Conversation }) {
   const mute = useMuteConversation();
   const { role } = useWorkspace();
   const setTasks = useSetChatTasks(c.id);
-  const tasksOn = tasksEnabledOf(c);
+  const tasksOn = c.tasks_enabled;
   const muted = isMuted(c);
   return (
     <DropdownMenu>
@@ -134,7 +133,7 @@ function Header({ c, meId, onDetails, onFiles, tasksOpen, onTasks }: { c: Conver
       </div>
       <ConnectionNote />
       {c.is_member && <ConversationMenu c={c} />}
-      {c.is_member && tasksEnabledOf(c) && (
+      {c.is_member && c.tasks_enabled && (
         <Button size="sm" variant={tasksOpen ? "secondary" : "ghost"} aria-pressed={tasksOpen} onClick={onTasks}>
           <ListChecks aria-hidden /> Tasks
         </Button>
@@ -218,7 +217,7 @@ function Loaded({ c }: { c: Conversation }) {
   const [details, setDetails] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
   const [tasksOpen, setTasksOpen] = useStoredState<boolean>(`ahead-one.chat-tasks.${c.id}`, false);
-  const showTasks = tasksOpen && tasksEnabledOf(c) && c.is_member;
+  const showTasks = tasksOpen && c.tasks_enabled && c.is_member;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [atBottom, setAtBottom] = useState(true);
   const [replyTo, setReplyTo] = useState<Message | null>(null);

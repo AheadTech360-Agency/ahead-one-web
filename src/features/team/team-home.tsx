@@ -20,7 +20,6 @@ import { ProjectPicker, ProjectStrip, ScopeSwitch, type ClientScope } from "./co
 import { KpiStrip, KpiTiles } from "./components/kpis";
 import { OwnerBlock } from "./components/owner-block";
 import { ChatsPanel } from "./components/chats-panel";
-import { chatsOf } from "../spaces-chat-contract";
 import { TaskListDialog } from "./components/task-list-dialog";
 import { DeltaChip, Legend, Panel } from "./components/primitives";
 import { TeamSkeleton } from "./components/skeletons";
@@ -129,7 +128,7 @@ export function TeamHome() {
   // Every number below opens the complete list behind it, for what the dashboard is looking at right now.
   const [openList, setOpenList] = useState<TaskListSpec | null>(null);
   const { ids: privateIds } = usePersonal();
-  const chatProjectIds = useMemo(() => (d ? (chatsOf(d)?.projects ?? []).map((p) => p.project_id) : []), [d]);
+  const chatProjectIds = useMemo(() => (d ? (d.chats?.projects ?? []).map((p) => p.project_id) : []), [d]);
   // Chat task lists are counted in the Chats group only, so every other list leaves them out.
   const hidden = useMemo(() => withoutChats(privateIds, chatProjectIds), [privateIds, chatProjectIds]);
   const scope = useMemo<DashboardScope>(() => {
@@ -381,9 +380,9 @@ function Executive({ d, mode, level, onOpen, lists }: { d: TeamDashboard; mode: 
         </Panel>
       )}
 
-      {mode === "complete" && chatsOf(d) && (
+      {mode === "complete" && d.chats && (
         <Panel title="Chats" aside="Tasks kept in channel chats" id="exec-chats">
-          <ChatsPanel group={chatsOf(d)!} lists={lists} />
+          <ChatsPanel group={d.chats!} lists={lists} />
         </Panel>
       )}
 

@@ -19,7 +19,6 @@ import { Select } from "@/ui/select";
 import { Skeleton } from "@/ui/skeleton";
 import { toast } from "@/ui/toaster";
 import { UserPicker } from "@/ui/user-picker";
-import { spaceVisibility } from "../../spaces-chat-contract";
 import { PERMISSION_HINT, PERMISSION_LABEL } from "../lib/access";
 import { PRIVATE_WARNING, VISIBILITY_OPTIONS, clampPermission, needsPrivateWarning, spaceMemberCandidates } from "../lib/space-access";
 import { useRemoveSpaceMember, useSetSpaceMember, useSpaceMembers } from "../space-api";
@@ -200,7 +199,7 @@ function EditSpaceForm({ spaceId, onDone }: { spaceId: string; onDone: () => voi
   const { workspaceId } = useWorkspace();
   const space = useTree(workspaceId).data?.find((s) => s.id === spaceId);
   const update = useUpdateSpace(workspaceId ?? "");
-  const saved = spaceVisibility(space);
+  const saved = space?.visibility ?? "workspace";
   const [name, setName] = useState(space?.name ?? "");
   const [color, setColor] = useState(space?.color ?? SPACE_COLORS[0]);
   const [visibility, setVisibility] = useState<Visibility>(saved);

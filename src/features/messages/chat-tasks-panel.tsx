@@ -18,7 +18,6 @@ import { AssigneeControl, CompleteToggle } from "@/features/tasks/components/tas
 import { DUE_TONE_CLASS, dueTone, formatDue } from "@/features/tasks/lib/dates";
 import { openStatusFor } from "@/features/tasks/lib/groups";
 import { useTaskLink } from "@/features/tasks/lib/use-task-filters";
-import { tasksListIdOf } from "../spaces-chat-contract";
 import { useChatTasks } from "./chat-tasks-api";
 import { quickAddTitle, splitChatTasks } from "./chat-tasks";
 
@@ -30,7 +29,7 @@ const FILTERS = { include_done: true } as const;
 /** The chat's task list beside its messages: quick add, assign, tick off, open the full task. */
 export function ChatTasksPanel({ c, people, onClose, className }: { c: Conversation; people: UserSummary[]; onClose: () => void; className?: string }) {
   const where = useChatTasks(c.id, true);
-  const listId = tasksListIdOf(c) ?? where.data?.list_id ?? null;
+  const listId = c.tasks_list_id ?? where.data?.list_id ?? null;
   const tasks = useTasks(listId ? { kind: "list", id: listId } : undefined, FILTERS);
   const statuses = useStatuses(listId ?? undefined);
   const create = useCreateTask();

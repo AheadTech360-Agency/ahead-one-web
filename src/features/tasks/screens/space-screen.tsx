@@ -14,7 +14,6 @@ import { Field } from "@/ui/field";
 import { Input } from "@/ui/input";
 import { Skeleton } from "@/ui/skeleton";
 import { toast } from "@/ui/toaster";
-import { spaceVisibility } from "../../spaces-chat-contract";
 import { EditSpaceDialog, SPACE_COLORS } from "../components/space-dialogs";
 import { ScreenFrame, ScreenHeader } from "./screen-frame";
 
@@ -70,7 +69,7 @@ export function SpaceScreen() {
         title={
           <span className="inline-flex max-w-full items-center gap-2">
             <span className="truncate">{space.name}</span>
-            {spaceVisibility(space) === "private" && <Lock className="size-4 shrink-0 text-fg-faint" aria-label="Private client" />}
+            {space.visibility === "private" && <Lock className="size-4 shrink-0 text-fg-faint" aria-label="Private client" />}
           </span>
         }
         color={space.color}

@@ -2,9 +2,9 @@
 
 import { Hash, Lock, MessagesSquare } from "lucide-react";
 import Link from "next/link";
+import type { ChatsGroup } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/ui/empty-state";
-import type { ChatsGroup } from "../../spaces-chat-contract";
 import { formatCount } from "../lib/logic";
 import type { ListHandlers, ListKind } from "../lib/task-lists";
 

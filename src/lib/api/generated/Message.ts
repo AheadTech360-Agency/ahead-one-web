@@ -19,4 +19,16 @@ forwarded: boolean,
 /**
  * Whose words a forwarded message holds (null when they are gone, or when it is not a forward).
  */
-forwarded_from: UserSummary | null, };
+forwarded_from: UserSummary | null, 
+/**
+ * True when the caller starred this message (a private bookmark). Always false in realtime events: keep your own.
+ */
+starred: boolean, 
+/**
+ * When the message was pinned to its conversation (shared by every member), null when it is not pinned.
+ */
+pinned_at: string | null, 
+/**
+ * Who pinned it.
+ */
+pinned_by: UserSummary | null, };

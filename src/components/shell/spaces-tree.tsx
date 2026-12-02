@@ -39,7 +39,6 @@ import { Collapse, useLeaving, useRevealOnce, useSettled } from "./sidebar-motio
 import { SidebarSection } from "./sidebar-section";
 import { sbRow, sbRowActive, sbRowIdle } from "./sidebar-styles";
 import type { TreeSpace, Visibility } from "@/lib/api/types";
-import { spaceVisibility } from "@/features/spaces-chat-contract";
 import { EditSpaceDialog } from "@/features/tasks/components/space-dialogs";
 import { VisibilityChoice } from "@/features/tasks/components/space-dialogs";
 
@@ -71,7 +70,7 @@ function buildModel(data: TreeSpace[]): TNode[] {
     color: space.color,
     shape: "square",
     href: `/s/${space.id}`,
-    isPrivate: spaceVisibility(space) === "private",
+    isPrivate: space.visibility === "private",
     expandable: true,
     children: space.projects.map((p) => ({
       kind: "project",
