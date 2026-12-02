@@ -17,6 +17,7 @@ import { Input, Textarea } from "@/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { Sheet, SheetContent } from "@/ui/sheet";
 import { Skeleton } from "@/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { toast } from "@/ui/toaster";
 import {
   useAddChannelMember,
@@ -36,6 +37,7 @@ function AboutForm({ c, onDone }: { c: Conversation; onDone: () => void }) {
   const update = useUpdateChannel(c.id);
   const [name, setName] = useState(c.name ?? "");
   const [topic, setTopic] = useState(c.topic ?? "");
+  const [isPrivate, setPrivate] = useState(c.is_private);
   const [nameError, setNameError] = useState<string | null>(null);
 
   function validate(v: string) {
@@ -54,7 +56,7 @@ function AboutForm({ c, onDone }: { c: Conversation; onDone: () => void }) {
         setNameError(err);
         if (err) return;
         update.mutate(
-          { name: normalizeChannelName(name), topic: topic.trim() },
+          { name: normalizeChannelName(name), topic: topic.trim(), ...(isPrivate !== c.is_private ? { is_private: isPrivate } : {}) },
           {
             onSuccess: () => {
               toast.success("Channel updated");
@@ -81,6 +83,37 @@ function AboutForm({ c, onDone }: { c: Conversation; onDone: () => void }) {
       <Field label="Topic" optional hint="Shown under the channel name.">
         <Textarea value={topic} maxLength={250} rows={2} onChange={(e) => setTopic(e.target.value)} />
       </Field>
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-1.5 text-13 font-medium text-fg">Who can find it</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {[
+            { v: false, icon: Hash, title: "Public", line: "Anyone in the workspace can join" },
+            { v: true, icon: Lock, title: "Private", line: "Only people you add can see it" },
+          ].map((o) => (
+            <label
+              key={o.title}
+              className={cn(
+                "flex cursor-pointer items-start gap-2.5 rounded-md border p-3 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+                isPrivate === o.v ? "border-accent bg-accent-subtle" : "border-border hover:border-border-strong",
+              )}
+            >
+              <input type="radio" name="visibility" className="sr-only" checked={isPrivate === o.v} onChange={() => setPrivate(o.v)} />
+              <o.icon className={cn("mt-0.5 size-4 shrink-0", isPrivate === o.v ? "text-accent-text" : "text-fg-faint")} aria-hidden />
+              <span>
+                <span className="block text-13 font-medium text-fg">{o.title}</span>
+                <span className="block text-12 text-fg-muted">{o.line}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+        {isPrivate !== c.is_private ? (
+          <p className="text-12 text-fg-muted">
+            {isPrivate
+              ? "People already in the channel stay in it. Nobody else will be able to find or join it."
+              : "Anyone in the workspace will be able to find it, join it and read what has already been said."}
+          </p>
+        ) : null}
+      </fieldset>
       <div className="flex justify-end gap-2">
         <Button variant="ghost" onClick={onDone}>
           Cancel
