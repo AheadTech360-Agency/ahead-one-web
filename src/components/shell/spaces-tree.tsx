@@ -38,7 +38,10 @@ import { clientSpaces } from "@/features/personal/logic";
 import { Collapse, useLeaving, useRevealOnce, useSettled } from "./sidebar-motion";
 import { SidebarSection } from "./sidebar-section";
 import { sbRow, sbRowActive, sbRowIdle } from "./sidebar-styles";
-import type { TreeSpace } from "@/lib/api/types";
+import type { TreeSpace, Visibility } from "@/lib/api/types";
+import { spaceVisibility } from "@/features/spaces-chat-contract";
+import { EditSpaceDialog } from "@/features/tasks/components/space-dialogs";
+import { VisibilityChoice } from "@/features/tasks/components/space-dialogs";
 
 type Node = { kind: TreeNodeKind; id: string; name: string; parentId?: string };
 type CreateTarget = { kind: TreeNodeKind; parentId?: string; parentName?: string };
@@ -68,6 +71,7 @@ function buildModel(data: TreeSpace[]): TNode[] {
     color: space.color,
     shape: "square",
     href: `/s/${space.id}`,
+    isPrivate: spaceVisibility(space) === "private",
     expandable: true,
     children: space.projects.map((p) => ({
       kind: "project",
@@ -109,6 +113,7 @@ type TreeActions = {
   cancelRename: () => void;
   archive: (node: Node) => void;
   create: (t: CreateTarget) => void;
+  edit: (spaceId: string) => void;
   navigated: () => void;
 };
 
@@ -130,6 +135,7 @@ export function SpacesTree({ onNavigate }: { onNavigate?: () => void }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [archiving, setArchiving] = useState<Node | null>(null);
   const [creating, setCreating] = useState<CreateTarget | null>(null);
+  const [editingSpace, setEditingSpace] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
 
   const rename = useRenameNode(workspaceId ?? "");
@@ -153,6 +159,7 @@ export function SpacesTree({ onNavigate }: { onNavigate?: () => void }) {
       cancelRename: () => setRenaming(null),
       archive: setArchiving,
       create: setCreating,
+      edit: setEditingSpace,
       navigated: () => live.current.onNavigate?.(),
       submitRename: (node, name) => {
         setRenaming(null);
@@ -368,6 +375,7 @@ export function SpacesTree({ onNavigate }: { onNavigate?: () => void }) {
         }}
       />
       <CreateNodeDialog target={creating} onClose={() => setCreating(null)} />
+      {editingSpace && <EditSpaceDialog spaceId={editingSpace} open onOpenChange={(o) => !o && setEditingSpace(null)} />}
     </SidebarSection>
   );
 }
@@ -501,6 +509,11 @@ const Row = memo(function Row({
       <Item onSelect={() => actions.startRename(node.id)}>
         <Pencil aria-hidden /> Rename
       </Item>
+      {node.kind === "space" && (
+        <Item onSelect={() => actions.edit(node.id)}>
+          <Lock aria-hidden /> Edit client and access
+        </Item>
+      )}
       <Sep />
       <Item danger onSelect={() => actions.archive(plain)}>
         <Archive aria-hidden /> Archive
@@ -550,7 +563,7 @@ const Row = memo(function Row({
         <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-border-strong" />
       )}
       {label}
-      {isPrivate && !editing && <Lock className="size-3 shrink-0 text-fg-faint" aria-label="Private" />}
+      {isPrivate && !editing && <Lock className="size-3 shrink-0 text-fg-faint" aria-label={node.kind === "space" ? "Private client" : "Private"} />}
       {canEdit && !editing && (
         <span className="sb-actions relative z-10 ml-auto flex shrink-0 items-center">
           <DropdownMenu>
@@ -624,11 +637,13 @@ function CreateNodeDialog({ target, onClose }: { target: CreateTarget | null; on
   const create = useCreateNode(workspaceId ?? "");
   const [name, setName] = useState("");
   const [error, setError] = useState<string | undefined>();
+  const [visibility, setVisibility] = useState<Visibility>("workspace");
   const kind = target?.kind ?? "space";
 
   function close() {
     setName("");
     setError(undefined);
+    setVisibility("workspace");
     onClose();
   }
 
@@ -640,7 +655,7 @@ function CreateNodeDialog({ target, onClose }: { target: CreateTarget | null; on
       return;
     }
     create.mutate(
-      { kind, parentId: target?.parentId, name: trimmed },
+      { kind, parentId: target?.parentId, name: trimmed, ...(kind === "space" && visibility === "private" ? { visibility } : {}) },
       {
         onSuccess: () => {
           toast.success(`Created ${trimmed}`);
@@ -672,6 +687,12 @@ function CreateNodeDialog({ target, onClose }: { target: CreateTarget | null; on
                 placeholder={kind === "space" ? "Clients" : kind === "project" ? "Spring campaign" : "Creative"}
               />
             </Field>
+            {kind === "space" && (
+              <div className="mt-4">
+                <VisibilityChoice value={visibility} onChange={setVisibility} name="new-space-visibility" />
+                {visibility === "private" && <p className="mt-2 text-12 text-fg-muted">You start as the only person on the list. Add others from Edit client.</p>}
+              </div>
+            )}
           </DialogBody>
           <DialogFooter>
             <DialogClose asChild>

@@ -12,7 +12,7 @@ import {
 import { STALE } from "@/lib/cache/stale";
 import { api } from "./client";
 import { qk } from "./keys";
-import type { AcceptInvite, AppRelease, AuditEntry, ChangePassword, Conversation, CreateInvite, ForgotPassword, Invite, InvitePreview, List, MeResponse, Member, Membership, Notification, NotificationChannels, NotificationPrefs, Page, Profile, Project, RegisterInvite, ResetPassword, Role, SetTwoFactor, Space, TestNotificationResult, TreeSpace, UnreadCount, UpdateMe } from "./types";
+import type { AcceptInvite, AppRelease, AuditEntry, ChangePassword, Conversation, CreateInvite, ForgotPassword, Invite, InvitePreview, List, MeResponse, Member, Membership, Notification, NotificationChannels, NotificationPrefs, Page, Profile, Project, RegisterInvite, ResetPassword, Role, SetTwoFactor, Space, TestNotificationResult, TreeSpace, UnreadCount, UpdateMe, Visibility } from "./types";
 
 /* ---------- Me ---------- */
 
@@ -234,7 +234,7 @@ export function useRenameNode(ws: string) {
 export function useUpdateSpace(ws: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...body }: { id: string; name?: string; color?: string }) =>
+    mutationFn: ({ id, ...body }: { id: string; name?: string; color?: string; visibility?: Visibility }) =>
       api<Space>(`/v1/spaces/${id}`, { method: "PATCH", body }),
     onSettled: () => qc.invalidateQueries({ queryKey: ["ws", ws, "tree"] }),
   });
@@ -256,13 +256,16 @@ export function useCreateNode(ws: string) {
       kind,
       parentId,
       name,
+      visibility,
     }: {
       kind: TreeNodeKind;
       parentId?: string;
       name: string;
+      /** Spaces only. */
+      visibility?: Visibility;
     }): Promise<Space | Project | List> => {
       if (kind === "space") {
-        return api<Space>(`/v1/workspaces/${ws}/spaces`, { method: "POST", body: { name } });
+        return api<Space>(`/v1/workspaces/${ws}/spaces`, { method: "POST", body: { name, ...(visibility ? { visibility } : {}) } });
       }
       if (kind === "project") {
         return api<Project>(`/v1/spaces/${parentId}/projects`, { method: "POST", body: { name } });
