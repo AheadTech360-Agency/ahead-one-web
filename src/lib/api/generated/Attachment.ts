@@ -10,4 +10,12 @@ duration_secs: number | null,
 /**
  * Recordings only: whether a voice or tab audio track was captured.
  */
-has_audio: boolean | null, };
+has_audio: boolean | null, 
+/**
+ * Voice messages only: 64 bars, each 0..255.
+ */
+waveform: Array<number> | null, 
+/**
+ * Voice messages only: people (never the sender) who played it.
+ */
+played_by: Array<string>, };

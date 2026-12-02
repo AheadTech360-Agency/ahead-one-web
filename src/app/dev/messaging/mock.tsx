@@ -68,6 +68,9 @@ function msg(conv: string, author: UserSummary, minsAgo: number, body: string, e
     created_at: at(minsAgo),
     edited_at: null,
     deleted: false,
+    reply_to: null,
+    forwarded: false,
+    forwarded_from: null,
     ...extra,
   };
 }
@@ -88,8 +91,8 @@ const launchMessages: Message[] = [
   msg(C_LAUNCH, MAYA, 61, "Two open items before we cut the build:\n1. SSO redirect on Safari\n2. The invoice export timeout", { edited_at: at(58) }),
   msg(C_LAUNCH, MAYA, 60, "", {
     attachments: [
-      { id: "f1", filename: "release-notes-v2.4.pdf", mime: "application/pdf", size_bytes: 482_000, uploader: MAYA, created_at: at(60), kind: "file", duration_secs: null, has_audio: null },
-      { id: "f2", filename: "qa-checklist.xlsx", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", size_bytes: 61_400, uploader: MAYA, created_at: at(60), kind: "file", duration_secs: null, has_audio: null },
+      { id: "f1", filename: "release-notes-v2.4.pdf", mime: "application/pdf", size_bytes: 482_000, uploader: MAYA, created_at: at(60), kind: "file", duration_secs: null, has_audio: null, waveform: null, played_by: [] },
+      { id: "f2", filename: "qa-checklist.xlsx", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", size_bytes: 61_400, uploader: MAYA, created_at: at(60), kind: "file", duration_secs: null, has_audio: null, waveform: null, played_by: [] },
     ],
   }),
   msg(C_LAUNCH, TOMAS, 40, `I'll take the Safari redirect. <@${MAYA.id}> is the export timeout the one from last sprint?`),
@@ -149,6 +152,7 @@ function conv(id: string, kind: "dm" | "channel", rest: Partial<Conversation>): 
     unread_count: 0,
     last_read_message_id: null,
     muted: false,
+    pinned_at: null,
     created_at: at(60 * 24 * 30),
     ...rest,
   };

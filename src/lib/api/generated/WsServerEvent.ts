@@ -10,4 +10,4 @@ export type WsServerEvent = { "type": "ready", user_id: string, } | { "type": "m
 /**
  * Same as `last_read_message_id` (kept for older clients).
  */
-message_id: string, last_read_message_id: string, at: string, } | { "type": "notification.updated", notification: Notification, } | { "type": "notification.created", notification: Notification, } | { "type": "conversation.updated", conversation_id: string, } | { "type": "pong" } | { "type": "reauth" };
+message_id: string, last_read_message_id: string, at: string, } | { "type": "notification.updated", notification: Notification, } | { "type": "notification.created", notification: Notification, } | { "type": "conversation.updated", conversation_id: string, } | { "type": "voice.played", conversation_id: string, message_id: string, attachment_id: string, user_id: string, } | { "type": "pong" } | { "type": "reauth" };

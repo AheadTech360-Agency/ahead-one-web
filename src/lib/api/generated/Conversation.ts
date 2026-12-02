@@ -11,4 +11,8 @@ members: Array<UserSummary>, member_count: number, is_member: boolean, created_b
 /**
  * The caller muted this conversation: no push or in-app notifications except @mentions.
  */
-muted: boolean, created_at: string, };
+muted: boolean, 
+/**
+ * When the caller pinned this conversation to the top of their list (null when it is not pinned).
+ */
+pinned_at: string | null, created_at: string, };

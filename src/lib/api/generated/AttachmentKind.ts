@@ -3,4 +3,4 @@
 /**
  * `recording` = a screen recording made in the app; everything else is a plain file.
  */
-export type AttachmentKind = "file" | "recording";
+export type AttachmentKind = "file" | "recording" | "voice";
