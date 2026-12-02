@@ -1,7 +1,7 @@
 "use client";
 
 import { Copy, Download, Maximize2, Play, FileArchive, FileSpreadsheet, FileText, FileVideo, File as FileIcon, ImageOff } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { errorMessage } from "@/lib/api/client";
 import type { Attachment } from "@/lib/api/types";
 import { useWorkspace } from "@/lib/workspace";
@@ -13,9 +13,10 @@ import { MediaPlayer, PlayerDialog } from "@/features/files/media-player";
 import { copyFileLink } from "@/features/files/copy-link";
 import { RecordingMeta } from "@/features/files/parts";
 import { fetchAttachmentUrl, useAttachmentUrl } from "./api";
-import { displayName, formatBytes, parseBody, type People } from "./format";
+import { displayName, formatBytes, type People } from "./format";
+import { parseMarkdown, type Inline } from "./markdown";
 
-/** Message text with @mention chips and clickable links. Whitespace and newlines are kept. */
+/** Message text: a safe subset of Markdown, @mention chips and clickable links. Line breaks are kept. */
 export function MessageText({
   body,
   people,
@@ -29,40 +30,127 @@ export function MessageText({
   className?: string;
   edited?: boolean;
 }) {
-  const parts = parseBody(body);
+  const blocks = parseMarkdown(body);
+  const tag = edited ? <span className="ml-1 align-baseline text-11 text-fg-faint">(edited)</span> : null;
+  const last = blocks.length - 1;
   return (
-    <p className={cn("whitespace-pre-wrap break-words [overflow-wrap:anywhere]", className)}>
-      {parts.map((p, i) => {
-        if (p.kind === "text") return <span key={i}>{p.text}</span>;
-        if (p.kind === "link") {
-          return (
-            <a
-              key={i}
-              href={p.href}
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-              className="text-accent-text underline decoration-[color-mix(in_srgb,var(--accent)_40%,transparent)] hover:decoration-current"
-            >
-              {p.text}
-            </a>
-          );
+    <div className={cn("break-words [overflow-wrap:anywhere]", className)}>
+      {blocks.map((b, i) => {
+        const suffix = i === last ? tag : null;
+        switch (b.kind) {
+          case "code":
+            return (
+              <pre key={i} className="my-1 overflow-x-auto rounded-md border border-border bg-surface-sunken p-2.5 font-mono text-13 leading-5 text-fg">
+                <code>{b.text}</code>
+              </pre>
+            );
+          case "quote":
+            return (
+              <blockquote key={i} className="my-1 border-l-2 border-border-strong pl-3 text-fg-muted">
+                <Lines lines={b.lines} people={people} meId={meId} />
+                {suffix}
+              </blockquote>
+            );
+          case "list": {
+            const List = b.ordered ? "ol" : "ul";
+            return (
+              <List key={i} className={cn("my-1 space-y-0.5 pl-5", b.ordered ? "list-decimal" : "list-disc")}>
+                {b.items.map((it, j) => (
+                  <li key={j}>
+                    <Inlines nodes={it} people={people} meId={meId} />
+                  </li>
+                ))}
+              </List>
+            );
+          }
+          default:
+            return b.lines.length === 0 ? (
+              <div key={i} className="h-2" aria-hidden />
+            ) : (
+              <p key={i} className="whitespace-pre-wrap">
+                <Lines lines={b.lines} people={people} meId={meId} />
+                {suffix}
+              </p>
+            );
         }
-        const u = people.get(p.id);
-        const isMe = p.id === meId;
-        return (
-          <span
-            key={i}
-            className={cn(
-              "rounded-xs px-0.5 font-medium",
-              isMe ? "bg-warning-subtle text-warning-text" : "bg-accent-subtle text-accent-text",
-            )}
-          >
-            @{u ? displayName(u) : "unknown"}
-          </span>
-        );
       })}
-      {edited && <span className="ml-1 align-baseline text-11 text-fg-faint">(edited)</span>}
-    </p>
+      {last >= 0 && blocks[last].kind === "list" ? tag : null}
+      {last >= 0 && blocks[last].kind === "code" ? tag : null}
+    </div>
+  );
+}
+
+function Lines({ lines, people, meId }: { lines: Inline[][]; people: People; meId?: string }) {
+  return (
+    <>
+      {lines.map((l, i) => (
+        <Fragment key={i}>
+          {i > 0 ? "\n" : null}
+          <Inlines nodes={l} people={people} meId={meId} />
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+function Inlines({ nodes, people, meId }: { nodes: Inline[]; people: People; meId?: string }) {
+  return (
+    <>
+      {nodes.map((n, i) => {
+        switch (n.kind) {
+          case "text":
+            return <Fragment key={i}>{n.text}</Fragment>;
+          case "bold":
+            return (
+              <strong key={i} className="font-semibold">
+                <Inlines nodes={n.children} people={people} meId={meId} />
+              </strong>
+            );
+          case "italic":
+            return (
+              <em key={i}>
+                <Inlines nodes={n.children} people={people} meId={meId} />
+              </em>
+            );
+          case "strike":
+            return (
+              <s key={i} className="text-fg-muted">
+                <Inlines nodes={n.children} people={people} meId={meId} />
+              </s>
+            );
+          case "code":
+            return (
+              <code key={i} className="rounded-xs bg-surface-sunken px-1 py-px font-mono text-[0.92em]">
+                {n.text}
+              </code>
+            );
+          case "link":
+            return (
+              <a
+                key={i}
+                href={n.href}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="text-accent-text underline decoration-[color-mix(in_srgb,var(--accent)_40%,transparent)] hover:decoration-current"
+              >
+                <Inlines nodes={n.children} people={people} meId={meId} />
+              </a>
+            );
+          default: {
+            const u = people.get(n.id);
+            const isMe = n.id === meId;
+            return (
+              <span
+                key={i}
+                className={cn("rounded-xs px-0.5 font-medium", isMe ? "bg-warning-subtle text-warning-text" : "bg-accent-subtle text-accent-text")}
+              >
+                @{u ? displayName(u) : "unknown"}
+              </span>
+            );
+          }
+        }
+      })}
+    </>
   );
 }
 

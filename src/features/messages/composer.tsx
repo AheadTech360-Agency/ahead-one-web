@@ -27,6 +27,7 @@ import { useVoiceMessage } from "@/features/voice/voice-composer";
 import { ACCEPT, checkFile } from "@/lib/files/limits";
 import { MAX_ATTACHMENTS, uploadAttachment } from "./api";
 import { displayName, encodeMentions, formatBytes } from "./format";
+import { toggleMark } from "./markdown";
 
 const MAX_LEN = 4000;
 const TYPING_EVERY = 2_000;
@@ -283,6 +284,18 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
         return;
       }
     }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && ["b", "i", "e"].includes(e.key.toLowerCase())) {
+      const el = e.currentTarget;
+      const mark = ({ b: "**", i: "*", e: "`" } as const)[e.key.toLowerCase() as "b" | "i" | "e"];
+      const r = toggleMark(el.value, el.selectionStart, el.selectionEnd, mark);
+      e.preventDefault();
+      setText(r.value);
+      requestAnimationFrame(() => {
+        area.current?.focus();
+        area.current?.setSelectionRange(r.start, r.end);
+      });
+      return;
+    }
     if (e.key === "Enter" && !e.shiftKey && !e.altKey) {
       e.preventDefault();
       submit();
@@ -520,7 +533,9 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
       </div>
       {!isEdit && (
         <p className="mt-1 hidden px-1 text-11 text-fg-faint sm:block" aria-hidden>
-          <span className="font-medium text-fg-muted">Enter</span> to send, <span className="font-medium text-fg-muted">Shift + Enter</span> for a new line
+          <span className="font-medium text-fg-muted">Enter</span> to send, <span className="font-medium text-fg-muted">Shift + Enter</span> for a new line.
+          Format with <span className="font-medium text-fg-muted">**bold**</span>, <span className="font-medium text-fg-muted">*italic*</span> and{" "}
+          <span className="font-medium text-fg-muted">`code`</span>, or press <span className="font-medium text-fg-muted">Ctrl + B</span> / <span className="font-medium text-fg-muted">Ctrl + I</span>.
         </p>
       )}
       {isEdit && (

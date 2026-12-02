@@ -1,5 +1,6 @@
 import { asVoice } from "../voice/contract.ts";
 import { voiceLabel } from "../voice/logic.ts";
+import { plainText } from "./markdown.ts";
 import { format, isSameDay, isToday, isYesterday } from "date-fns";
 import type { Conversation, Message, UserSummary } from "@/lib/api/types";
 
@@ -68,7 +69,7 @@ export function parseBody(body: string): BodyPart[] {
 
 /** Plain text with mentions as @Name, for previews and notifications. */
 export function plainBody(body: string, people: People) {
-  return body.replace(MENTION, (_, id: string) => `@${displayName(people.get(id.toLowerCase())) || "someone"}`);
+  return plainText(body, (id) => displayName(people.get(id.toLowerCase())) || "someone");
 }
 
 export function previewOf(m: Message | null | undefined, people: People, meId: string | undefined) {
