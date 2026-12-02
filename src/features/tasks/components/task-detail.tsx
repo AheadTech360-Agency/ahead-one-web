@@ -31,6 +31,7 @@ import { isEmptyDoc } from "../rich-text/schema";
 import { ActivityList } from "./activity";
 import { Attachments } from "./attachments";
 import { CommentsThread } from "./comments";
+import { MoveTaskDialog } from "./move-task-dialog";
 import { Subtasks } from "./subtasks";
 import { AssigneeControl, DueControl, PriorityControl, StatusControl, useAssignable } from "./task-controls";
 
@@ -320,6 +321,7 @@ function Toolbar({
   const del = useDeleteTask();
   const [confirm, setConfirm] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
+  const [moveToList, setMoveToList] = useState(false);
   const [copied, setCopied] = useState(false);
   const { workspaceId } = useWorkspace();
   const isPrivate = isPersonalProject(useTree(workspaceId).data, project.id);
@@ -380,6 +382,11 @@ function Toolbar({
                 <FolderInput aria-hidden /> Move to a shared project
               </DropdownMenuItem>
             )}
+            {!isPrivate && !task.parent_task_id && (
+              <DropdownMenuItem onSelect={() => setMoveToList(true)}>
+                <FolderInput aria-hidden /> Move to another list
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem danger onSelect={() => setConfirm(true)}>
               <Trash2 aria-hidden /> Delete task
             </DropdownMenuItem>
@@ -387,6 +394,7 @@ function Toolbar({
         </DropdownMenu>
       )}
       {onClose && <CloseButton onClose={onClose} />}
+      {!isPrivate && !task.parent_task_id && <MoveTaskDialog task={task} open={moveToList} onOpenChange={setMoveToList} />}
       {isPrivate && <MoveToSharedDialog task={task} open={moveOpen} onOpenChange={setMoveOpen} />}
       <ConfirmDialog
         open={confirm}
