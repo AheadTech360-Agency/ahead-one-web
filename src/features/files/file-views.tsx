@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, ExternalLink, MoreHorizontal, Mic, Paperclip, Play, Trash2 } from "lucide-react";
+import { Copy, Download, ExternalLink, MoreHorizontal, Mic, Paperclip, Play, Trash2 } from "lucide-react";
 import Link from "next/link";
 import type { FileItem } from "@/lib/api/types";
 import { formatBytes } from "@/lib/files/limits";
@@ -11,6 +11,7 @@ import { Button } from "@/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/ui/menu";
 import { IconButton } from "@/ui/icon-button";
 import { absoluteTime, relativeTime } from "../tasks/lib/dates";
+import { copyFileLink } from "./copy-link";
 import type { FileActions } from "./file-actions";
 import { ExpiryBadge, FileTypeTile, isPlayable, RecordingMeta, SourceLabel, sourceHref } from "./parts";
 
@@ -35,6 +36,9 @@ export function FileMenu({ f, actions }: { f: FileItem; actions: FileActions }) 
             <Download aria-hidden /> Download
           </DropdownMenuItem>
         )}
+        <DropdownMenuItem onSelect={() => void copyFileLink(a)}>
+          <Copy aria-hidden /> Copy link
+        </DropdownMenuItem>
         {href && (
           <DropdownMenuItem asChild>
             <Link href={href}>

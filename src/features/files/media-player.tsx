@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { CircleAlert, Download, RotateCw } from "lucide-react";
+import { CircleAlert, Copy, Download, RotateCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "@/lib/api/client";
 import type { Attachment } from "@/lib/api/types";
@@ -10,6 +10,7 @@ import { Button } from "@/ui/button";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/ui/dialog";
 import { Spinner } from "@/ui/spinner";
 import { downloadFile, fetchDownloadUrl } from "./api";
+import { copyFileLink } from "./copy-link";
 import { RecordingMeta } from "./parts";
 
 type MediaLike = Pick<Attachment, "id" | "filename" | "mime">;
@@ -116,6 +117,9 @@ export function PlayerDialog({ a, onOpenChange }: { a: Attachment | null; onOpen
             </p>
           </DialogBody>
           <DialogFooter>
+            <Button variant="secondary" onClick={() => void copyFileLink(a)}>
+              <Copy aria-hidden /> Copy link
+            </Button>
             <Button variant="secondary" onClick={() => void downloadFile(a.id)}>
               <Download aria-hidden /> Download
             </Button>

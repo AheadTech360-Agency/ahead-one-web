@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Play, FileArchive, FileSpreadsheet, FileText, FileVideo, File as FileIcon, ImageOff } from "lucide-react";
+import { Copy, Download, Maximize2, Play, FileArchive, FileSpreadsheet, FileText, FileVideo, File as FileIcon, ImageOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "@/lib/api/client";
 import type { Attachment } from "@/lib/api/types";
@@ -9,7 +9,8 @@ import { asVoice, VOICE_ENABLED } from "@/features/voice/contract";
 import { VoiceBubble } from "@/features/voice/voice-bubble";
 import { cn } from "@/lib/utils";
 import { toast } from "@/ui/toaster";
-import { MediaPlayer } from "@/features/files/media-player";
+import { MediaPlayer, PlayerDialog } from "@/features/files/media-player";
+import { copyFileLink } from "@/features/files/copy-link";
 import { RecordingMeta } from "@/features/files/parts";
 import { fetchAttachmentUrl, useAttachmentUrl } from "./api";
 import { displayName, formatBytes, parseBody, type People } from "./format";
@@ -105,12 +106,14 @@ function ImagePreview({ a }: { a: Attachment }) {
   const [ref, near] = useNearView<HTMLButtonElement>();
   const q = useAttachmentUrl(a.id, near);
   const [failed, setFailed] = useState(false);
+  const [viewing, setViewing] = useState(false);
   return (
+    <>
     <button
       ref={ref}
       type="button"
-      onClick={() => void download(a)}
-      aria-label={`Download ${a.filename}`}
+      onClick={() => setViewing(true)}
+      aria-label={`View ${a.filename}`}
       title={a.filename}
       className="group/img relative block h-48 w-72 max-w-full overflow-hidden rounded-md border border-border bg-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
@@ -131,9 +134,11 @@ function ImagePreview({ a }: { a: Attachment }) {
       )}
       <span className="absolute inset-x-0 bottom-0 flex items-center gap-1.5 bg-[color-mix(in_srgb,var(--surface-raised)_92%,transparent)] px-2 py-1 text-11 text-fg-muted opacity-0 transition-opacity duration-[var(--dur-fast)] group-hover/img:opacity-100 group-focus-visible/img:opacity-100">
         <span className="min-w-0 flex-1 truncate text-left">{a.filename}</span>
-        <Download className="size-3.5 shrink-0" aria-hidden />
+        <Maximize2 className="size-3.5 shrink-0" aria-hidden />
       </span>
     </button>
+    {viewing ? <PlayerDialog a={a} onOpenChange={(o) => !o && setViewing(false)} /> : null}
+    </>
   );
 }
 
@@ -172,7 +177,10 @@ function MediaCard({ a }: { a: Attachment }) {
           <span className="min-w-0 truncate">{a.filename}</span>
           <span>{formatBytes(a.size_bytes)}</span>
           <RecordingMeta a={a} />
-          <button type="button" onClick={() => void download(a)} className="ml-auto inline-flex items-center gap-1 text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-ring">
+          <button type="button" onClick={() => void copyFileLink(a)} className="ml-auto inline-flex items-center gap-1 text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-ring">
+            <Copy className="size-3" aria-hidden /> Copy link
+          </button>
+          <button type="button" onClick={() => void download(a)} className="inline-flex items-center gap-1 text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-ring">
             <Download className="size-3" aria-hidden /> Download
           </button>
         </span>
