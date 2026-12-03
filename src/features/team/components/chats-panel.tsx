@@ -66,7 +66,7 @@ export function ChatsPanel({ group, lists }: { group: ChatsGroup; lists: ListHan
           {group.projects.map((p) => (
             <li key={p.project_id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
               <Link
-                href={`/messages/${p.conversation_id}`}
+                href={`/messages/${p.conversation_id}?tab=tasks`}
                 className="flex min-w-0 flex-1 items-center gap-1.5 rounded-xs text-13 font-medium text-fg hover:underline focus-visible:outline-2 focus-visible:outline-ring"
               >
                 {p.is_private ? <Lock className="size-3.5 shrink-0 text-fg-faint" aria-label="Private channel" /> : <Hash className="size-3.5 shrink-0 text-fg-faint" aria-hidden />}
