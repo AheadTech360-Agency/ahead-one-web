@@ -101,7 +101,7 @@ export function withPersonalSpace(
         color: pp.project.color,
         visibility: "private",
         archived: false,
-        lists: [{ id: pp.list_id, name: listName }],
+        lists: [{ id: pp.list_id, name: listName, color: null }],
       },
     ],
   };

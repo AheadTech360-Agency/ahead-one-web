@@ -8,6 +8,7 @@ import { ConfirmDialog, Dialog, DialogBody, DialogContent } from "@/ui/dialog";
 import { toast } from "@/ui/toaster";
 import { downloadFile, useAttachToTask, useDeleteFile } from "./api";
 import { PlayerDialog } from "./media-player";
+import { RenameFileDialog } from "./rename";
 import { isPlayable } from "./parts";
 import { useFileViewer } from "./viewer/file-viewer";
 import { canPreview } from "./viewer/kind";
@@ -20,6 +21,7 @@ export type FileActions = {
   askDelete: (f: FileItem) => void;
   askAttach: (a: Attachment) => void;
   askShare: (a: Attachment) => void;
+  askRename: (a: Attachment) => void;
 };
 
 /** Open, download, delete and attach, with the dialogs they need. Render `dialogs` once next to the list. */
@@ -29,6 +31,7 @@ export function useFileActions(browse: FileItem[] = []): { actions: FileActions;
   const [deleting, setDeleting] = useState<FileItem | null>(null);
   const [attaching, setAttaching] = useState<Attachment | null>(null);
   const [sharing, setSharing] = useState<Attachment | null>(null);
+  const [renaming, setRenaming] = useState<Attachment | null>(null);
   const viewer = useFileViewer();
   const del = useDeleteFile(workspaceId);
   const attach = useAttachToTask(workspaceId);
@@ -56,12 +59,14 @@ export function useFileActions(browse: FileItem[] = []): { actions: FileActions;
     askDelete: setDeleting,
     askAttach: setAttaching,
     askShare: setSharing,
+    askRename: setRenaming,
   };
 
   const name = deleting?.attachment.filename ?? "this file";
   const dialogs = (
     <>
       <ShareDialog file={sharing} onOpenChange={(o) => !o && setSharing(null)} />
+      <RenameFileDialog file={renaming} onOpenChange={(o) => !o && setRenaming(null)} />
       {viewer.node}
       <PlayerDialog a={playing?.a ?? null} viewOnly={playing?.viewOnly} onOpenChange={(o) => !o && setPlaying(null)} />
       <ConfirmDialog

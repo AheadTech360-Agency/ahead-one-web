@@ -28,7 +28,7 @@ const space = (id: string, personal: boolean, archived = false): TreeSpace => ({
       color: "#123456",
       visibility: "private",
       archived: false,
-      lists: [{ id: `l-${id}`, name: "Tasks" }],
+      lists: [{ id: `l-${id}`, name: "Tasks", color: null }],
     },
   ],
 });

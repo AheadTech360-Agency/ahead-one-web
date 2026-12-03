@@ -17,6 +17,8 @@ const STATIC: Record<string, Crumb[]> = {
   "/messages": [{ label: "Messages" }],
   "/settings": [{ label: "Settings" }],
   "/settings/members": [{ label: "Settings", href: "/settings" }, { label: "Members" }],
+  "/settings/workspace": [{ label: "Settings", href: "/settings" }, { label: "Workspace" }],
+  "/settings/archived": [{ label: "Settings", href: "/settings" }, { label: "Archived" }],
   "/settings/audit-log": [{ label: "Settings", href: "/settings" }, { label: "Audit log" }],
   "/settings/connected-apps": [{ label: "Settings", href: "/settings" }, { label: "Connected apps" }],
   "/settings/android-app": [{ label: "Settings", href: "/settings" }, { label: "Android app" }],
@@ -39,7 +41,7 @@ function fromTree(tree: TreeSpace[] | undefined, kind: "p" | "l", id: string): C
         return [
           { label: s.name, color: s.color },
           { label: p.name, href: `/p/${p.id}`, color: p.color },
-          { label: l.name },
+          { label: l.name, color: l.color ?? undefined },
         ];
       }
     }

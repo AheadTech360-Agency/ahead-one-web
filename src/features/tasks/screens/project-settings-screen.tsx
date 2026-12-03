@@ -7,6 +7,7 @@ import { ArrowLeft, Check, CircleAlert, FolderX, GripVertical, Lock, Globe, More
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { DeleteForeverDialog, useCanDeleteForever, type DeleteTarget } from "@/features/archive/delete-forever";
 import { findPersonal } from "@/features/personal/logic";
 import { errorMessage, isApiError } from "@/lib/api/client";
 import { useMembers, useTree } from "@/lib/api/hooks";
@@ -116,7 +117,7 @@ export function ProjectSettingsScreen() {
           <GeneralPanel project={p} editable={editable} />
         </Row>
         <Row id="lists" title="Lists" description="Lists split a project's tasks. Drag to reorder; archived lists keep their tasks.">
-          <ListsPanel projectId={p.id} editable={editable} />
+          <ListsPanel projectId={p.id} projectColor={p.color} editable={editable} />
         </Row>
         <Row
           id="statuses"
@@ -289,8 +290,10 @@ function GeneralPanel({ project, editable }: { project: Project; editable: boole
 
 /* ---------- Lists ---------- */
 
-function ListsPanel({ projectId, editable }: { projectId: string; editable: boolean }) {
+function ListsPanel({ projectId, projectColor, editable }: { projectId: string; projectColor: string; editable: boolean }) {
   const lists = useProjectLists(projectId);
+  const canDelete = useCanDeleteForever();
+  const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
   const create = useCreateList(projectId);
   const update = useUpdateList(projectId);
   const archive = useSetListArchived(projectId);
@@ -326,7 +329,9 @@ function ListsPanel({ projectId, editable }: { projectId: string; editable: bool
               <ListRow
                 key={l.id}
                 list={l}
+                projectColor={projectColor}
                 editable={editable}
+                onColor={(c) => update.mutate({ id: l.id, color: c }, { onError: (err) => toast.error("Couldn't change the list colour", { description: errorMessage(err) }) })}
                 onRename={(n) => update.mutate({ id: l.id, name: n }, { onError: (err) => toast.error("Couldn't rename the list", { description: errorMessage(err) }) })}
                 onArchive={() =>
                   archive.mutate(
@@ -382,16 +387,22 @@ function ListsPanel({ projectId, editable }: { projectId: string; editable: bool
                     Restore
                   </Button>
                 )}
+                {canDelete && (
+                  <Button size="sm" variant="danger" onClick={() => setDeleting({ kind: "list", id: l.id, name: l.name })} aria-label={`Delete ${l.name} permanently`}>
+                    Delete permanently
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
         </div>
       )}
+      <DeleteForeverDialog target={deleting} onOpenChange={(o) => !o && setDeleting(null)} />
     </div>
   );
 }
 
-function ListRow({ list, editable, onRename, onArchive }: { list: List; editable: boolean; onRename: (n: string) => void; onArchive: () => void }) {
+function ListRow({ list, projectColor, editable, onRename, onColor, onArchive }: { list: List; projectColor: string; editable: boolean; onRename: (n: string) => void; onColor: (c: string | null) => void; onArchive: () => void }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: list.id, disabled: !editable });
   const [name, setName] = useState(list.name);
   const [prev, setPrev] = useState(list.name);
@@ -417,6 +428,14 @@ function ListRow({ list, editable, onRename, onArchive }: { list: List; editable
           <GripVertical className="size-4" aria-hidden />
         </button>
       )}
+      <ColorPicker
+        value={list.color ?? projectColor}
+        onChange={onColor}
+        label={`${list.name} colour`}
+        disabled={!editable}
+        onReset={list.color ? () => onColor(null) : undefined}
+        resetLabel="Use the project colour"
+      />
       <input
         aria-label="List name"
         value={name}
@@ -642,17 +661,30 @@ function StatusRow({
   );
 }
 
-function ColorPicker({ value, onChange, label }: { value: string; onChange: (c: string) => void; label: string }) {
+function ColorPicker({ value, onChange, label, disabled, onReset, resetLabel }: { value: string; onChange: (c: string) => void; label: string; disabled?: boolean; onReset?: () => void; resetLabel?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
+        disabled={disabled}
         aria-label={`${label}: ${value}`}
         className="inline-flex size-8 items-center justify-center rounded-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:bg-active"
       >
         <span aria-hidden className="size-3.5 rounded-full" style={{ backgroundColor: value }} />
       </PopoverTrigger>
       <PopoverContent className="grid grid-cols-5 gap-1.5 p-2" aria-label={label}>
+        {onReset && (
+          <button
+            type="button"
+            onClick={() => {
+              onReset();
+              setOpen(false);
+            }}
+            className="col-span-5 rounded-xs px-1.5 py-1 text-left text-12 text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {resetLabel ?? "Use the default"}
+          </button>
+        )}
         {SWATCHES.map((c) => (
           <button
             key={c}
@@ -848,6 +880,9 @@ function MembersPanel({ project, editable }: { project: Project; editable: boole
 /* ---------- Archive ---------- */
 
 function ArchivePanel({ project, editable }: { project: Project; editable: boolean }) {
+  const router = useRouter();
+  const canDelete = useCanDeleteForever();
+  const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
   const mutate = useSetProjectArchived(project.id);
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -861,6 +896,15 @@ function ArchivePanel({ project, editable }: { project: Project; editable: boole
       <Button variant={archived ? "secondary" : "danger"} disabled={!editable} onClick={() => setOpen(true)}>
         {archived ? `Restore ${project.name}` : `Archive ${project.name}`}
       </Button>
+      {archived && canDelete && (
+        <div className="flex w-full flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-3">
+          <p className="text-13 text-fg-muted">Deleting removes the project, its lists, tasks, comments and files for good.</p>
+          <Button variant="danger" onClick={() => setDeleting({ kind: "project", id: project.id, name: project.name })} data-testid="project-delete-forever">
+            Delete permanently
+          </Button>
+        </div>
+      )}
+      <DeleteForeverDialog target={deleting} onOpenChange={(o) => !o && setDeleting(null)} onDeleted={() => router.replace("/")} />
       <Dialog
         open={open}
         onOpenChange={(o) => {

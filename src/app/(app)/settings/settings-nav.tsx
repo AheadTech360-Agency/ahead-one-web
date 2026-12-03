@@ -23,6 +23,8 @@ export function SettingsNav() {
     {
       title: current?.workspace.name ?? "Workspace",
       items: [
+        { href: "/settings/workspace", label: "Workspace" },
+        { href: "/settings/archived", label: "Archived", hidden: !isAdmin && role !== undefined },
         { href: "/settings/members", label: "Members", hidden: !isAdmin && role !== undefined },
         { href: "/settings/audit-log", label: "Audit log", hidden: !isAdmin && role !== undefined },
       ].filter((i) => !i.hidden),

@@ -45,6 +45,7 @@ import type {
   Task,
   TaskDetail,
   TaskQuery,
+  UpdateList,
   UpdateProject,
   UpdateStatus,
   UpdateTask,
@@ -200,13 +201,13 @@ export function useUpdateList(projectId: string) {
   const qc = useQueryClient();
   const key = tk.lists(projectId);
   return useMutation({
-    mutationFn: ({ id, name, after_id }: { id: string; name?: string; after_id?: string | null }) =>
-      api<List>(`/v1/lists/${id}`, { method: "PATCH", body: { name, after_id } }),
-    onMutate: async ({ id, name, after_id }) => {
+    mutationFn: ({ id, name, after_id, color }: { id: string; name?: string; after_id?: string | null; color?: string | null }) =>
+      api<List>(`/v1/lists/${id}`, { method: "PATCH", body: { name, after_id, color } satisfies UpdateList }),
+    onMutate: async ({ id, name, after_id, color }) => {
       await qc.cancelQueries({ queryKey: key, exact: true });
       const prev = qc.getQueryData<List[]>(key);
       qc.setQueryData<List[]>(key, (rows = []) => {
-        let next = rows.map((l) => (l.id === id && name ? { ...l, name } : l));
+        let next = rows.map((l) => (l.id === id ? { ...l, ...(name ? { name } : {}), ...(color !== undefined ? { color } : {}) } : l));
         if (after_id !== undefined) {
           const moving = next.find((l) => l.id === id);
           if (moving) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Download, ExternalLink, Eye, MoreHorizontal, Mic, Paperclip, Play, Share2, Trash2 } from "lucide-react";
+import { Copy, Download, ExternalLink, Eye, MoreHorizontal, Mic, Paperclip, Pencil, Play, Share2, Trash2 } from "lucide-react";
 import Link from "next/link";
 import type { FileItem } from "@/lib/api/types";
 import { formatBytes } from "@/lib/files/limits";
@@ -50,6 +50,11 @@ export function FileMenu({ f, actions }: { f: FileItem; actions: FileActions }) 
             <Link href={href}>
               <ExternalLink aria-hidden /> Go to {f.source.kind === "task" ? "task" : "conversation"}
             </Link>
+          </DropdownMenuItem>
+        )}
+        {f.can_manage_sharing && (
+          <DropdownMenuItem onSelect={() => actions.askRename(a)}>
+            <Pencil aria-hidden /> Rename
           </DropdownMenuItem>
         )}
         {f.can_manage_sharing && (

@@ -6,7 +6,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { api, ApiRequestError, errorMessage } from "@/lib/api/client";
-import type { Attachment } from "@/lib/api/types";
+import type { AttachmentDetail } from "@/lib/api/types";
 import { formatBytes } from "@/lib/files/limits";
 import { Button } from "@/ui/button";
 import { Skeleton } from "@/ui/skeleton";
@@ -14,6 +14,7 @@ import { downloadFile, useFileSharing } from "./api";
 import { copyFileLink } from "./copy-link";
 import { FileViewer } from "./viewer/file-viewer";
 import { RecordingMeta, VisibilityBadge } from "./parts";
+import { FileTitle, filePageKey } from "./rename";
 import { ShareDialog } from "./share-dialog";
 import { visibilityLabel } from "@/lib/files/sharing";
 
@@ -21,8 +22,8 @@ import { visibilityLabel } from "@/lib/files/sharing";
 export function FilePage() {
   const { id } = useParams<{ id: string }>();
   const q = useQuery({
-    queryKey: ["file-page", id],
-    queryFn: ({ signal }) => api<Attachment>(`/v1/attachments/${id}`, { signal }),
+    queryKey: filePageKey(id),
+    queryFn: ({ signal }) => api<AttachmentDetail>(`/v1/attachments/${id}`, { signal }),
     staleTime: 30_000,
     retry: (n, e) => !(e instanceof ApiRequestError && [403, 404].includes(e.status)) && n < 1,
   });
@@ -62,10 +63,8 @@ export function FilePage() {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-6">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="min-w-0 flex-1 truncate text-18 font-semibold text-fg" title={a.filename}>
-          {a.filename}
-        </h1>
-        {sharing.data?.can_manage && (
+        <FileTitle id={a.id} filename={a.filename} canRename={a.can_manage_sharing} />
+        {a.can_manage_sharing && (
           <Button variant="secondary" onClick={() => setSharingOpen(true)} data-testid="file-share">
             <Share2 aria-hidden /> Share
           </Button>
@@ -73,11 +72,13 @@ export function FilePage() {
         <Button variant="secondary" onClick={() => void copyFileLink(a)}>
           <Copy aria-hidden /> Copy link
         </Button>
-        <Button variant="secondary" onClick={() => void downloadFile(a.id)}>
-          <Download aria-hidden /> Download
-        </Button>
+        {!a.view_only && (
+          <Button variant="secondary" onClick={() => void downloadFile(a.id)}>
+            <Download aria-hidden /> Download
+          </Button>
+        )}
       </div>
-      <FileViewer a={a} />
+      <FileViewer a={a} canDownload={!a.view_only} />
       <p className="flex flex-wrap items-center gap-x-3 text-12 text-fg-muted tabular">
         <span>{formatBytes(a.size_bytes)}</span>
         {a.uploader && <span>Uploaded by {a.uploader.full_name || a.uploader.email}</span>}

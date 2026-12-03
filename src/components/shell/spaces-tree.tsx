@@ -89,6 +89,8 @@ function buildModel(data: TreeSpace[]): TNode[] {
         name: l.name,
         parentId: p.id,
         level: 3,
+        color: l.color ?? p.color,
+        shape: "dot",
         href: `/l/${l.id}`,
         expandable: false,
         children: [],

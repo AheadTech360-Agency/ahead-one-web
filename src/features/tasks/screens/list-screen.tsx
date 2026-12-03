@@ -47,7 +47,7 @@ export function ListScreen() {
   return (
     <ScreenFrame>
       <ScreenHeader
-        color={loc.project?.color}
+        color={loc.list?.color ?? loc.project?.color}
         eyebrowHref={loc.project && !isPrivate ? `/p/${loc.project.id}` : undefined}
         context={isPrivate ? undefined : loc.project?.name}
         title={isPrivate ? PERSONAL_NAME : (loc.list?.name ?? <Skeleton className="h-6 w-40" />)}
