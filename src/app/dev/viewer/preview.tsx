@@ -42,6 +42,9 @@ export const FIXTURES: Attachment[] = [
   fixture("10", "huge.txt", "text/plain", 3_000_000),
   fixture("11", "broken.png", "image/png", 1_000),
   fixture("12", "landing.html", "text/html", 4_000),
+  fixture("13", "latin1.htm", "text/html", 300),
+  fixture("14", "huge.html", "text/html", 2_600_000),
+  fixture("15", "big-source.html", "text/html", 1_900_000),
 ];
 
 export function ViewerPreview({ view, file }: { view: string; file: string }) {
