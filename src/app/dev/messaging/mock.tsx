@@ -20,6 +20,7 @@ import { ConversationView } from "@/features/messages/conversation-view";
 import { MessagesDialogs } from "@/features/messages/dialogs";
 import { MessagesIndex } from "@/features/messages/messages-index";
 import { applyNewMessage } from "@/features/messages/cache";
+import { applyMessageUpdate } from "@/features/messages/stars-pins-api";
 import { noteTyping, openMessagesDialog, pendingStore } from "@/features/messages/stores";
 import { StarredView } from "@/features/messages/starred-view";
 import { InboxView } from "@/features/notifications/inbox";
@@ -135,6 +136,9 @@ const withStarsPins = (m: Message, e: { starred?: boolean; pinned_at?: string | 
 withStarsPins(launchMessages[3], { pinned_at: at(50), pinned_by: DANIEL });
 withStarsPins(launchMessages[4], { pinned_at: at(30), pinned_by: ME, starred: true });
 withStarsPins(launchMessages[9], { starred: true });
+/* Reactions (src/features/messages/reactions-contract.ts shape). */
+Object.assign(launchMessages[3], { reactions: [{ emoji: "👍", user_ids: [ME.id, MAYA.id, TOMAS.id] }, { emoji: "❤️", user_ids: [PRIYA.id] }] });
+Object.assign(launchMessages[5], { reactions: [{ emoji: "😂", user_ids: [MAYA.id, DANIEL.id] }] });
 
 const dmMaya: Message[] = [
   msg(D_MAYA, MAYA, 180, "Do you have ten minutes before standup?"),
@@ -309,7 +313,13 @@ function Mock() {
     w.__incoming = (body, mine = false) => {
       applyNewMessage(qc, msg(c, mine ? ME : MAYA, 0, body), ME.id, true);
     };
+    const u = window as unknown as { __updated?: (id: string, reactions: unknown[]) => void };
+    u.__updated = (id, reactions) => {
+      const m = launchMessages.find((x) => x.id === id);
+      if (m) applyMessageUpdate(qc, { ...m, reactions } as Message);
+    };
     return () => {
+      delete u.__updated;
       delete w.__incoming;
     };
   }, [qc, c]);

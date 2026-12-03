@@ -181,13 +181,14 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   const scOpen = !popupOpen && scMatches.length > 0;
 
   /** Put text at the caret (or over the selection), keep focus, and put the caret after it. */
-  function insertText(insert: string) {
+  function insertText(insert: string, keepOpen = false) {
     const el = area.current;
     if (!el || disabled) return;
     const r = insertAt(el.value, el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length, insert);
     setText(r.value);
     requestAnimationFrame(() => {
-      el.focus();
+      // Picking several with Shift keeps focus in the picker (moving it would close the popover).
+      if (!keepOpen) el.focus();
       el.setSelectionRange(r.caret, r.caret);
     });
   }

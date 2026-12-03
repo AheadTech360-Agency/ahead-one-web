@@ -27,7 +27,7 @@ export function EmojiPicker({
   onCloseFocus,
 }: {
   children: React.ReactNode;
-  onPick: (char: string) => void;
+  onPick: (char: string, keepOpen: boolean) => void;
   side?: "top" | "bottom";
   align?: "start" | "center" | "end";
   open?: boolean;
@@ -48,7 +48,7 @@ export function EmojiPicker({
           <EmojiPanel
             onEscape={() => set(false)}
             onPick={(c, keep) => {
-              onPick(c);
+              onPick(c, keep);
               if (!keep) set(false);
             }}
           />
