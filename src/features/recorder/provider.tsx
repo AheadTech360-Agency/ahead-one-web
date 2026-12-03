@@ -3,13 +3,14 @@
 import { format } from "date-fns";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { errorMessage, isApiError } from "@/lib/api/client";
-import type { Attachment, UploadTicket } from "@/lib/api/types";
+import type { Attachment, FileSharing, UploadTicket } from "@/lib/api/types";
+import { buildSharingBody, isPrivateDraft, PRIVATE_DRAFT, type ShareDraft } from "@/lib/files/sharing";
 import { tagRecording } from "@/lib/files/recording-meta";
 import { capReached, durationSecs, limitMessage, recordingFilename, unsupportedReason, type StopReason } from "@/lib/files/recording";
 import { useWorkspace } from "@/lib/workspace";
 import { ConfirmDialog } from "@/ui/dialog";
 import { toast } from "@/ui/toaster";
-import { useAttachToTask, useInvalidateFiles, saveRecording } from "../files/api";
+import { useAttachToTask, useInvalidateFiles, saveRecording, setFileSharing } from "../files/api";
 import dynamic from "next/dynamic";
 import { useEverTrue } from "@/lib/hooks/use-ever-true";
 import { CaptureError, CaptureSession, type CaptureOptions } from "./session";
@@ -44,6 +45,13 @@ export type AttachState =
   | { status: "attached"; taskTitle: string }
   | { status: "error"; message: string };
 
+/** Result of applying the sharing choice after the upload. */
+export type ShareState =
+  | { status: "idle" }
+  | { status: "applying" }
+  | { status: "done"; sharing: FileSharing }
+  | { status: "failed" };
+
 type Support = { ok: true } | { ok: false; reason: string };
 
 export type RecorderApi = {
@@ -67,6 +75,9 @@ type Internal = RecorderApi & {
   setTitle: (t: string) => void;
   save: SaveState;
   attach: AttachState;
+  shareDraft: ShareDraft;
+  setShareDraft: (d: ShareDraft) => void;
+  share: ShareState;
   begin: () => void;
   close: () => void;
   stop: () => void;
@@ -150,6 +161,8 @@ export function RecorderProvider({ children }: { children: React.ReactNode }) {
   const [title, setTitle] = useState("");
   const [save, setSave] = useState<SaveState>({ status: "idle" });
   const [attach, setAttach] = useState<AttachState>({ status: "idle" });
+  const [shareDraft, setShareDraft] = useState<ShareDraft>(PRIVATE_DRAFT);
+  const [share, setShare] = useState<ShareState>({ status: "idle" });
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const session = useRef<CaptureSession | null>(null);
@@ -180,6 +193,8 @@ export function RecorderProvider({ children }: { children: React.ReactNode }) {
     setCount(3);
     setSave({ status: "idle" });
     setAttach({ status: "idle" });
+    setShareDraft(PRIVATE_DRAFT);
+    setShare({ status: "idle" });
   }, []);
 
   // Free the screen and the microphone if the app unmounts mid-recording.
@@ -339,6 +354,17 @@ export function RecorderProvider({ children }: { children: React.ReactNode }) {
       ticket.current = undefined;
       setSave({ status: "saved", attachment });
       invalidateFiles(workspaceId);
+      if (!isPrivateDraft(shareDraft)) {
+        setShare({ status: "applying" });
+        try {
+          const sharing = await setFileSharing(attachment.id, buildSharingBody(shareDraft));
+          setShare({ status: "done", sharing });
+          invalidateFiles(workspaceId);
+        } catch {
+          setShare({ status: "failed" });
+          toast.error("Saved, but sharing could not be set. Open Share to retry.");
+        }
+      }
       if (target.kind === "task") void doAttach(attachment.id, target.taskId, target.title);
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") return;
@@ -348,7 +374,7 @@ export function RecorderProvider({ children }: { children: React.ReactNode }) {
           : errorMessage(e, "The upload didn't finish.");
       setSave({ status: "error", message });
     }
-  }, [workspaceId, title, target, resetAll, invalidateFiles, doAttach]);
+  }, [workspaceId, title, target, shareDraft, resetAll, invalidateFiles, doAttach]);
 
   const value = useMemo<Internal>(
     () => ({
@@ -368,6 +394,9 @@ export function RecorderProvider({ children }: { children: React.ReactNode }) {
       setTitle,
       save,
       attach,
+      shareDraft,
+      setShareDraft,
+      share,
       begin: () => void begin(),
       close: () => {
         if (phase === "review" && save.status !== "saved") setConfirmDiscard(true);
@@ -389,7 +418,7 @@ export function RecorderProvider({ children }: { children: React.ReactNode }) {
         if (a) void doAttach(a.id, taskId, taskTitle);
       },
     }),
-    [support, phase, open, target, options, systemAudioLikely, error, count, elapsedMs, review, title, save, attach, begin, finish, resetAll, saveNow, doAttach],
+    [support, phase, open, target, options, systemAudioLikely, error, count, elapsedMs, review, title, save, attach, shareDraft, share, begin, finish, resetAll, saveNow, doAttach],
   );
 
   return (

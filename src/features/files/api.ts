@@ -103,6 +103,11 @@ export function useSetFileSharing(id: string, ws: string | undefined) {
   });
 }
 
+/** Set sharing outside a hook (the recorder applies it right after the upload). */
+export function setFileSharing(id: string, body: SetFileSharing) {
+  return api<FileSharing>(`/v1/attachments/${id}/sharing`, { method: "PUT", body });
+}
+
 /** Copy a file into a conversation. The copy is a new file you own; send it in `attachment_ids`. */
 export function copyToConversation(attachmentId: string, conversationId: string) {
   const body: CopyToConversation = { conversation_id: conversationId };

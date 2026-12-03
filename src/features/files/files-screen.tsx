@@ -164,7 +164,7 @@ export function FilesScreen() {
             <EmptyState
               icon={Video}
               title="No recordings yet"
-              description="Record your screen to show a bug or walk someone through a task. Recordings stay private until you attach them to a task."
+              description="Record your screen to show a bug or walk someone through a task. Recordings start out private, and you choose who can watch."
               action={<RecordButton size="md" variant="secondary" />}
             />
           ) : (

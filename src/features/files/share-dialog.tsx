@@ -176,7 +176,7 @@ function Editor({ file, saved, ws, onClose }: { file: Target; saved: FileSharing
   );
 }
 
-function PeoplePicker({ draft, setDraft, disabled }: { draft: ShareDraft; setDraft: (d: ShareDraft) => void; disabled: boolean }) {
+export function PeoplePicker({ draft, setDraft, disabled }: { draft: ShareDraft; setDraft: (d: ShareDraft) => void; disabled: boolean }) {
   const { workspaceId } = useWorkspace();
   const members = useMembers(workspaceId);
   const me = useMe();

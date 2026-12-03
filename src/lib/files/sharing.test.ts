@@ -4,6 +4,10 @@ import type { FileSharing } from "../api/types.ts";
 import {
   buildSharingBody,
   canAttach,
+  draftProblem,
+  draftSummary,
+  isPrivateDraft,
+  PRIVATE_DRAFT,
   draftFromSharing,
   isDirty,
   isPlausibleToken,
@@ -70,5 +74,26 @@ describe("links and kinds", () => {
   it("labels and attach rule", () => {
     assert.equal(visibilityLabel("workspace"), "Everyone in the workspace");
     assert.equal(canAttach({ view_only: true }), false);
+  });
+});
+
+describe("new recording draft", () => {
+  it("defaults to private and skips the sharing call", () => {
+    assert.equal(isPrivateDraft(PRIVATE_DRAFT), true);
+    assert.equal(isPrivateDraft({ ...PRIVATE_DRAFT, publicLink: true }), false);
+    assert.equal(isPrivateDraft({ ...PRIVATE_DRAFT, visibility: "workspace" }), false);
+  });
+  it("builds the exact body for a public recording", () => {
+    assert.deepEqual(buildSharingBody({ ...PRIVATE_DRAFT, publicLink: true }), { visibility: "private", public_link: true });
+  });
+  it("needs at least one person for Specific people", () => {
+    assert.ok(draftProblem({ visibility: "people", people: [], publicLink: false }));
+    assert.equal(draftProblem({ visibility: "people", people: [{ userId: "a", viewOnly: false }], publicLink: false }), null);
+    assert.equal(draftProblem(PRIVATE_DRAFT), null);
+  });
+  it("describes the choice", () => {
+    assert.equal(draftSummary(PRIVATE_DRAFT), "Only you can see it.");
+    assert.match(draftSummary({ ...PRIVATE_DRAFT, publicLink: true }), /Anyone with the link can watch it/);
+    assert.match(draftSummary({ visibility: "workspace", people: [], publicLink: false }), /Everyone in the workspace/);
   });
 });

@@ -1,18 +1,19 @@
 "use client";
 
-import { CheckCircle2, CircleAlert, Copy, Download, Eye, Lock, Mic, MicOff, Monitor, RotateCw, Share2, Volume2 } from "lucide-react";
+import { CheckCircle2, CircleAlert, Copy, Download, Eye, Link2, Lock, Mic, MicOff, Monitor, RotateCw, Share2, Volume2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { durationSecs, formatClock, recordingFilename } from "@/lib/files/recording";
 import { formatBytes } from "@/lib/files/limits";
+import { draftProblem, draftSummary, isPrivateDraft, VISIBILITIES, type ShareDraft } from "@/lib/files/sharing";
 import { Button } from "@/ui/button";
-import { Checkbox } from "@/ui/checkbox";
+import { Checkbox, Switch } from "@/ui/checkbox";
 import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/ui/dialog";
 import { Input } from "@/ui/input";
 import { Spinner } from "@/ui/spinner";
-import { copyFileLink } from "../files/copy-link";
-import { ShareDialog } from "../files/share-dialog";
+import { copyFileLink, copyPublicLink } from "../files/copy-link";
+import { PeoplePicker, ShareDialog } from "../files/share-dialog";
 import { TaskPicker } from "../files/task-picker";
 import { useRecorderInternal, type RecorderTarget } from "./provider";
 
@@ -20,6 +21,49 @@ function targetLine(t: RecorderTarget) {
   if (t.kind === "task") return `It attaches to the task “${t.title}” when you save.`;
   if (t.kind === "chat") return `It is added to your message in ${t.label}. Nothing is sent until you press send.`;
   return "It saves to Files. Only you can see it until you attach it to a task.";
+}
+
+/** Who can watch it, chosen before saving and applied right after the upload. */
+function WhoCanSee({ draft, setDraft, disabled }: { draft: ShareDraft; setDraft: (d: ShareDraft) => void; disabled: boolean }) {
+  const problem = draftProblem(draft);
+  return (
+    <section aria-labelledby="rec-who" className="flex flex-col gap-2 rounded-sm bg-surface-sunken p-3" data-testid="recording-who">
+      <fieldset className="flex flex-col gap-0.5" disabled={disabled}>
+        <legend id="rec-who" className="mb-1 text-13 font-medium text-fg">
+          Who can see it
+        </legend>
+        {VISIBILITIES.map((v) => (
+          <label
+            key={v.value}
+            className="flex cursor-pointer items-start gap-2.5 rounded-sm px-1.5 py-1 hover:bg-surface has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring"
+          >
+            <input
+              type="radio"
+              name="recording-visibility"
+              value={v.value}
+              checked={draft.visibility === v.value}
+              onChange={() => setDraft({ ...draft, visibility: v.value })}
+              className="mt-1 size-4 accent-[var(--accent)]"
+            />
+            <span className="text-13 text-fg">{v.label}</span>
+          </label>
+        ))}
+      </fieldset>
+      {draft.visibility === "people" && <PeoplePicker draft={draft} setDraft={setDraft} disabled={disabled} />}
+      <div className="border-t border-border-subtle pt-2">
+        <Switch
+          label="Public link"
+          description="Anyone with the link can watch, even without an account."
+          checked={draft.publicLink}
+          disabled={disabled}
+          onCheckedChange={(v) => setDraft({ ...draft, publicLink: v })}
+        />
+      </div>
+      <p className={cn("text-12", problem ? "text-warning-text" : "text-fg-muted")} role={problem ? "alert" : undefined}>
+        {problem ?? draftSummary(draft)}
+      </p>
+    </section>
+  );
 }
 
 export function RecorderDialog() {
@@ -165,10 +209,19 @@ function Review() {
           />
         </label>
 
-        {r.save.status === "idle" && r.target.kind !== "chat" && (
-          <p className="flex items-center gap-2 text-12 text-fg-muted">
-            <Lock className="size-3.5 shrink-0" aria-hidden /> {targetLine(r.target)}
+        {r.target.kind === "chat" ? (
+          <p className="flex items-start gap-2 text-12 text-fg-muted" data-testid="recording-chat-note">
+            <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden /> Files in a chat can&apos;t be shared separately. Whoever is in the conversation can open it.
           </p>
+        ) : (
+          !saved && (
+            <>
+              <WhoCanSee draft={r.shareDraft} setDraft={r.setShareDraft} disabled={saving} />
+              <p className="flex items-center gap-2 text-12 text-fg-muted">
+                <Lock className="size-3.5 shrink-0" aria-hidden /> {r.target.kind === "task" ? targetLine(r.target) : isPrivateDraft(r.shareDraft) ? targetLine(r.target) : "It saves to Files with the sharing you chose."}
+              </p>
+            </>
+          )
         )}
         {r.save.status === "saving" && (
           <div className="flex flex-col gap-1.5" role="status">
@@ -199,9 +252,19 @@ function Review() {
                 <Link href="/files?source=recordings" className="font-semibold underline underline-offset-2" onClick={r.close}>
                   Files
                 </Link>
-                . {r.attach.status === "attached" ? `Attached to “${r.attach.taskTitle}”, so people on the project can watch it, and the link opens for them too.` : "Only you can see it, and only you can open its link, until you attach it to a task."}
+                . {r.attach.status === "attached" ? `Attached to “${r.attach.taskTitle}”, so people on the project can watch it, and the link opens for them too.` : r.share.status === "done" ? `${draftSummary({ visibility: r.share.sharing.visibility, people: r.share.sharing.people.map((p) => ({ userId: p.user.id, viewOnly: p.view_only })), publicLink: r.share.sharing.public_link !== null })}` : isPrivateDraft(r.shareDraft) ? "Only you can see it, and only you can open its link, until you attach it to a task." : r.share.status === "applying" ? "Setting who can see it." : "Sharing is not set yet."}
               </span>
             </p>
+            {r.share.status === "applying" && (
+              <p role="status" className="flex items-center gap-2 text-13 text-fg-muted">
+                <Spinner label="Setting sharing" /> Setting who can see it.
+              </p>
+            )}
+            {r.share.status === "failed" && (
+              <p role="alert" className="text-13 text-danger-text">
+                Sharing could not be set. Use Share to try again. The recording is still saved.
+              </p>
+            )}
             {r.attach.status === "attaching" && (
               <p role="status" className="flex items-center gap-2 text-13 text-fg-muted">
                 <Spinner label="Attaching" /> Attaching to the task.
@@ -256,6 +319,11 @@ function Review() {
             <Copy aria-hidden /> Copy link
           </Button>
         )}
+        {r.save.status === "saved" && r.share.status === "done" && r.share.sharing.public_link && (
+          <Button variant="secondary" onClick={() => r.share.status === "done" && r.share.sharing.public_link && void copyPublicLink(r.share.sharing.public_link.token)} data-testid="recording-copy-public-link">
+            <Link2 aria-hidden /> Copy public link
+          </Button>
+        )}
         <Button variant="secondary" asChild>
           <a href={rev.url} download={filename}>
             <Download aria-hidden /> Download
@@ -266,7 +334,7 @@ function Review() {
             Done
           </Button>
         ) : (
-          <Button variant="primary" onClick={r.saveNow} loading={saving} data-testid="recording-save">
+          <Button variant="primary" onClick={r.saveNow} loading={saving} disabled={r.target.kind !== "chat" && draftProblem(r.shareDraft) !== null} data-testid="recording-save">
             {r.save.status === "error" ? "Retry upload" : r.target.kind === "chat" ? "Add to message" : r.target.kind === "task" ? "Save and attach" : "Save recording"}
           </Button>
         )}

@@ -17,6 +17,33 @@ export function visibilityLabel(v: FileVisibility): string {
 export type SharePerson = { userId: string; viewOnly: boolean };
 export type ShareDraft = { visibility: FileVisibility; people: SharePerson[]; publicLink: boolean };
 
+/** What a new recording starts with: nobody but you, no public link. */
+export const PRIVATE_DRAFT: ShareDraft = { visibility: "private", people: [], publicLink: false };
+
+/** True when the draft is the default, so a new file needs no sharing call at all. */
+export function isPrivateDraft(d: ShareDraft): boolean {
+  return d.visibility === "private" && !d.publicLink;
+}
+
+/** Why a draft can't be applied yet, or null when it is fine. */
+export function draftProblem(d: ShareDraft): string | null {
+  if (d.visibility === "people" && d.people.length === 0) return "Pick at least one person, or choose Only me.";
+  return null;
+}
+
+/** One plain sentence for what a draft means, for helper text. */
+export function draftSummary(d: ShareDraft): string {
+  const who =
+    d.visibility === "workspace"
+      ? "Everyone in the workspace can watch it."
+      : d.visibility === "people"
+        ? d.people.length === 0
+          ? "Only you can see it until you pick people."
+          : `You and ${d.people.length} ${d.people.length === 1 ? "person" : "people"} you picked can watch it.`
+        : "Only you can see it.";
+  return d.publicLink ? `${who} Anyone with the link can watch it too, no account needed.` : who;
+}
+
 export function draftFromSharing(s: FileSharing): ShareDraft {
   return {
     visibility: s.visibility,
