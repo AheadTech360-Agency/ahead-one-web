@@ -1,0 +1,39 @@
+/* Syntax colours for the HTML source view. Each pair holds 4.5:1 on its ground (surface and surface-sunken). */
+.hv-code {
+  --hv-tag: #1d3c73;
+  --hv-attr: #8a3f06;
+  --hv-string: #165f3c;
+  --hv-comment: #5b5d66;
+  --hv-keyword: #7a2a8c;
+  --hv-number: #9b1f26;
+  --hv-prop: #1d5f8c;
+  --hv-entity: #7a5a00;
+  --hv-doctype: #5b5d66;
+  --hv-find: rgb(255 214 10 / 0.45);
+  --hv-find-active: #ff9f1c;
+  --hv-find-active-fg: #14161a;
+}
+[data-theme="dark"] .hv-code {
+  --hv-tag: #8fb0ea;
+  --hv-attr: #f2bd6e;
+  --hv-string: #6fdcaa;
+  --hv-comment: #9fadc7;
+  --hv-keyword: #d6a4f0;
+  --hv-number: #ff9ea6;
+  --hv-prop: #7fd0f2;
+  --hv-entity: #e8cf7a;
+  --hv-doctype: #9fadc7;
+  --hv-find: rgb(255 214 10 / 0.3);
+  --hv-find-active: #ffb84d;
+}
+.hv-code [data-tok="tag"] { color: var(--hv-tag); }
+.hv-code [data-tok="attr"] { color: var(--hv-attr); }
+.hv-code [data-tok="string"] { color: var(--hv-string); }
+.hv-code [data-tok="comment"] { color: var(--hv-comment); font-style: italic; }
+.hv-code [data-tok="keyword"] { color: var(--hv-keyword); }
+.hv-code [data-tok="number"] { color: var(--hv-number); }
+.hv-code [data-tok="prop"] { color: var(--hv-prop); }
+.hv-code [data-tok="entity"] { color: var(--hv-entity); }
+.hv-code [data-tok="doctype"] { color: var(--hv-doctype); }
+.hv-code mark { background: var(--hv-find); color: inherit; border-radius: 2px; }
+.hv-code mark[data-active="1"] { background: var(--hv-find-active); color: var(--hv-find-active-fg, #14161a); outline: 1px solid var(--hv-find-active); }

@@ -15,6 +15,7 @@ import { MediaPlayer } from "../media-player";
 import { FileInfoCard, useDownload } from "./file-info-card";
 import { ImageStage, type ImageStageHandle } from "./image-stage";
 import { isTextKind, kindLabel, viewerKind } from "./kind";
+import { HtmlView } from "./html-view";
 import { PdfView } from "./pdf-view";
 import { TextView } from "./text-view";
 import { prefersReducedMotion, useSignedUrl } from "./use-signed-url";
@@ -71,8 +72,8 @@ function ImageView({ a, canDownload, onSwipe, stage }: { a: Attachment; canDownl
 
 /**
  * The one viewer for any file. It picks the view from the type: images zoom and pan, PDFs page and search,
- * text, Markdown, CSV, JSON and code read inline (up to 1 MB), video and audio play, and Word, Excel,
- * PowerPoint and HTML show an info card with Download. Files are never sent to an outside viewer.
+ * text, Markdown, CSV, JSON and code read inline (up to 1 MB), HTML shows its source beside the page in a
+ * sandbox (up to 2 MB), video and audio play, and Word, Excel and PowerPoint show an info card with Download. Files are never sent to an outside viewer.
  */
 export function FileViewer({
   a,
@@ -89,7 +90,7 @@ export function FileViewer({
 }) {
   const kind = viewerKind(a.mime, a.filename);
   const stage = useRef<ImageStageHandle>(null);
-  const tall = variant === "page" && (kind === "image" || kind === "pdf" || isTextKind(kind));
+  const tall = variant === "page" && (kind === "image" || kind === "pdf" || kind === "html" || isTextKind(kind));
   const dark_ = kind === "image" || kind === "pdf";
 
   function onKeyDown(e: React.KeyboardEvent) {
@@ -132,7 +133,7 @@ export function FileViewer({
       );
       break;
     case "html":
-      body = <FileInfoCard a={a} canDownload={canDownload} text="HTML files are download only. They aren't shown in the app." />;
+      body = <HtmlView a={a} canDownload={canDownload} />;
       break;
     case "other":
       body = <FileInfoCard a={a} canDownload={canDownload} text="This type of file can't be previewed here." />;
