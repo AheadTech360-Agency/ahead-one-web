@@ -1,13 +1,14 @@
 "use client";
 
 import { useRef } from "react";
-import { Copy, Forward, Link2, ListChecks, MoreHorizontal, Pencil, Pin, Reply, Trash2 } from "lucide-react";
+import { Copy, Forward, Link2, ListChecks, MoreHorizontal, Pencil, Pin, PinOff, Reply, Star, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ContextMenuContent, ContextMenuItem, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/ui/menu";
 import { IconButton } from "@/ui/icon-button";
 import type { MessageAction, MessageActionId } from "./message-actions";
 
 const ICONS: Record<MessageActionId, React.ReactNode> = {
+  star: <Star aria-hidden />,
   reply: <Reply aria-hidden />,
   "copy-text": <Copy aria-hidden />,
   "copy-link": <Link2 aria-hidden />,
@@ -17,6 +18,13 @@ const ICONS: Record<MessageActionId, React.ReactNode> = {
   edit: <Pencil aria-hidden />,
   delete: <Trash2 aria-hidden />,
 };
+
+/** The icon for an action; a starred message shows a filled star, a pinned one the unpin glyph. */
+function iconOf(a: MessageAction): React.ReactNode {
+  if (a.id === "star" && a.on) return <Star aria-hidden className="fill-warning !text-warning" />;
+  if (a.id === "pin" && a.on) return <PinOff aria-hidden />;
+  return ICONS[a.id];
+}
 
 /**
  * Run the chosen action once the menu has fully closed. Running it earlier loses the fight for focus
@@ -46,7 +54,7 @@ export function MessageToolbar({ actions, run }: { actions: MessageAction[]; run
         .filter((a) => a.quick)
         .map((a) => (
           <IconButton key={a.id} label={a.label} size="sm" className={cn("size-6", a.danger && "hover:text-danger-text")} onClick={() => run(a.id)}>
-            {ICONS[a.id]}
+            {iconOf(a)}
           </IconButton>
         ))}
       <MoreMenu actions={actions} run={run} />
@@ -72,7 +80,7 @@ function MoreMenu({ actions, run }: { actions: MessageAction[]; run: Run }) {
               pending.current = a.id;
             }}
           >
-            {ICONS[a.id]}
+            {iconOf(a)}
             {a.label}
           </DropdownMenuItem>
         ))}
@@ -94,7 +102,7 @@ export function MessageContextMenuContent({ actions, run }: { actions: MessageAc
             pending.current = a.id;
           }}
         >
-          {ICONS[a.id]}
+          {iconOf(a)}
           {a.label}
         </ContextMenuItem>
       ))}

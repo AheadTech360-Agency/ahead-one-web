@@ -42,3 +42,19 @@ describe("when the custom menu opens", () => {
     for (const k of ["onLink", "hasSelection", "inEditable", "busy"] as const) assert.equal(shouldOpenMessageMenu({ ...t, [k]: true }), false);
   });
 });
+
+describe("star and pin actions", () => {
+  it("star and pin sit after select and toggle their labels", () => {
+    const ctx = { ...base, canStar: true, canPin: true };
+    assert.deepEqual(ids(ctx), ["reply", "copy-text", "forward", "select", "star", "pin"]);
+    const label = (id: string, c: Partial<MessageActionContext>) => messageActions({ ...base, ...ctx, ...c }).find((a) => a.id === id)?.label;
+    assert.equal(label("star", {}), "Star message");
+    assert.equal(label("star", { starred: true }), "Remove star");
+    assert.equal(label("pin", { pinned: true }), "Unpin message");
+  });
+  it("star is a quick action and marks itself on", () => {
+    const a = messageActions({ ...base, canStar: true, starred: true }).find((x) => x.id === "star");
+    assert.equal(a?.quick, true);
+    assert.equal(a?.on, true);
+  });
+});

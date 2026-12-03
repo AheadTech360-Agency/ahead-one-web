@@ -32,6 +32,7 @@ import { inListOrder, replyPreviewOf, toggleSelected } from "./reply-forward";
 import { Composer, type ComposerHandle } from "./composer";
 import { conversationLabel, conversationName, dmPartner } from "./format";
 import { MessageList } from "./message-list";
+import { PinnedBar } from "./pinned-bar";
 import { setActiveConversation } from "./stores";
 import { TypingIndicator } from "./typing-indicator";
 import { usePeople } from "./use-people";
@@ -324,6 +325,7 @@ function Loaded({ c }: { c: Conversation }) {
       }}
     >
       <Header c={c} meId={meId} onDetails={() => setDetails(true)} onFiles={() => setFilesOpen(true)} tasksOpen={showTasks} onTasks={() => setTasksOpen((v) => !v)} />
+      {c.is_member && <PinnedBar c={c} people={people} />}
       <div className="flex min-h-0 flex-1">
       <div className={cn("flex min-w-0 flex-1 flex-col", showTasks && "max-md:hidden")}>
       {c.is_member ? (

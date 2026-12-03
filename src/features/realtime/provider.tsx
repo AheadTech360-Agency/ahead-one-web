@@ -11,10 +11,10 @@ import {
   applyReadState,
   markConversationRead,
   markMessageDeleted,
-  upsertMessage,
 } from "@/features/messages/cache";
 import { applyVoicePlayed, isVoicePlayedEvent } from "@/features/voice/cache";
 import { clearTyping, isReadingConversation, noteTyping, pendingStore } from "@/features/messages/stores";
+import { applyMessageUpdate, refreshPinsAndStars } from "@/features/messages/stars-pins-api";
 import { addNotification } from "@/features/notifications/cache";
 import { RealtimeClient, socketUrl, type RealtimeStatus } from "./socket";
 
@@ -45,7 +45,7 @@ function applyEvent(qc: QueryClient, ev: WsServerEvent, meId: string | null) {
       break;
     }
     case "message.updated":
-      upsertMessage(qc, ev.message);
+      applyMessageUpdate(qc, ev.message);
       qc.setQueriesData({ queryKey: ["ws"], predicate: (q) => q.queryKey[2] === "conversations" }, (list: unknown) =>
         Array.isArray(list)
           ? list.map((c) => (c.last_message?.id === ev.message.id ? { ...c, last_message: ev.message } : c))
@@ -54,6 +54,7 @@ function applyEvent(qc: QueryClient, ev: WsServerEvent, meId: string | null) {
       break;
     case "message.deleted":
       markMessageDeleted(qc, ev.conversation_id, ev.message_id);
+      refreshPinsAndStars(qc, ev.conversation_id);
       break;
     case "typing":
       if (ev.user.id !== meId) noteTyping(ev.conversation_id, ev.user);
@@ -69,6 +70,7 @@ function applyEvent(qc: QueryClient, ev: WsServerEvent, meId: string | null) {
       void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === "ws" && (q.queryKey[2] === "conversations" || q.queryKey[2] === "channels-browse") });
       void qc.invalidateQueries({ queryKey: chatKeys.conversation(ev.conversation_id) });
       void qc.invalidateQueries({ queryKey: chatKeys.members(ev.conversation_id) });
+      void qc.invalidateQueries({ queryKey: chatKeys.pinnedMessages(ev.conversation_id) });
       break;
   }
 }

@@ -1,9 +1,11 @@
 "use client";
 
 import { isSameDay } from "date-fns";
-import { ArrowDown, CircleAlert, Hash, Lock, RotateCw, Trash2 } from "lucide-react";
+import { ArrowDown, CircleAlert, Hash, Lock, Pin, RotateCw, Star, Trash2 } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { errorMessage } from "@/lib/api/client";
+import { useWorkspace } from "@/lib/workspace";
 import type { Conversation, Message, ReadState, UserSummary } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/ui/avatar";
@@ -37,6 +39,7 @@ import { messageActions, shouldOpenMessageMenu, type MessageActionId } from "./m
 import { MessageContextMenuContent, MessageToolbar } from "./message-menu";
 import { ForwardedLabel, ReplyQuote } from "./reply-quote";
 import { usePendingMessages, type PendingMessage } from "./stores";
+import { usePinMessage, useStarMessage } from "./stars-pins-api";
 
 type Row =
   | { kind: "message"; m: Message; grouped: boolean }
@@ -130,12 +133,17 @@ function MessageRow({
   const mine = Boolean(meId && m.author?.id === meId);
   const edit = useEditMessage();
   const del = useDeleteMessage();
+  const { workspaceId } = useWorkspace();
+  const star = useStarMessage(workspaceId);
+  const pin = usePinMessage();
+  const starred = m.starred;
+  const pinned = m.pinned_at !== null;
   const [confirmDelete, setConfirmDelete] = useState(false);
   const mentionsMe = Boolean(meId && m.body.includes(`<@${meId}>`));
   const decoded = useMemo(() => (editing ? decodeMentions(m.body, people) : null), [editing, m.body, people]);
   const interactive = !m.deleted && !editing && !selecting;
   // One list feeds the hover toolbar, the "..." menu and the right-click menu. Delete is author-only in the API.
-  const actions = messageActions({ hasText: Boolean(m.body), mine, canDelete: mine, link: null, canPin: false, pinned: false });
+  const actions = messageActions({ hasText: Boolean(m.body), mine, canDelete: mine, link: null, canPin: true, pinned, canStar: true, starred });
 
   function run(id: MessageActionId) {
     switch (id) {
@@ -146,6 +154,10 @@ function MessageRow({
           .writeText(plainBody(m.body, people))
           .then(() => toast.success("Copied to clipboard"))
           .catch(() => toast.error("Couldn't copy. Select the text and copy it instead."));
+      case "star":
+        return star.mutate({ message: m, starred: !starred });
+      case "pin":
+        return pin.mutate({ message: m, pinned: !pinned });
       case "forward":
         return onForward();
       case "select":
@@ -254,6 +266,12 @@ function MessageRow({
           </>
         )}
       </div>
+      {(starred || pinned) && !m.deleted && !editing && (
+        <span className="pointer-events-none absolute right-5 top-1.5 flex items-center gap-1 text-fg-faint group-hover/row:invisible">
+          {pinned && <Pin className="size-3 -rotate-45" data-pinned-mark aria-label="Pinned" role="img" />}
+          {starred && <Star className="size-3 fill-warning text-warning" data-starred-mark aria-label="Starred" role="img" />}
+        </span>
+      )}
       {receipt && !m.deleted && !editing && <span className="mt-1.5 shrink-0 self-end pb-0.5 group-hover/row:invisible">{receipt}</span>}
 
       {interactive && <MessageToolbar actions={actions} run={run} />}
@@ -477,6 +495,28 @@ export function MessageList({
     if (flashTimer.current) clearTimeout(flashTimer.current);
     flashTimer.current = setTimeout(() => setFlashId(null), 1800);
   }
+
+  // Deep link: /messages/<id>?message=<message id> (Starred, pinned bar, search). Older pages load until it is found.
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const target = params.get("message");
+  const pagesTried = useRef(0);
+  useEffect(() => {
+    if (!target || !q.data || q.isFetchingNextPage) return;
+    const found = scroller.current?.querySelector(`[data-message-id="${target}"]`);
+    if (found) {
+      jumpTo(target);
+      router.replace(pathname, { scroll: false });
+    } else if (q.hasNextPage && pagesTried.current < 20) {
+      pagesTried.current += 1;
+      void q.fetchNextPage();
+    } else {
+      toast("That message is no longer available.");
+      router.replace(pathname, { scroll: false });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target, q.data, q.isFetchingNextPage, q.hasNextPage]);
 
   // Day separators and the one "New" divider, worked out ahead of render.
   const decorated = useMemo(() => {

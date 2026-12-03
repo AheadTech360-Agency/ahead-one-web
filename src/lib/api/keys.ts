@@ -23,6 +23,8 @@ export const qk = {
     tree: (includeArchived = false) => ["ws", ws, "tree", { includeArchived }] as const,
     conversations: () => ["ws", ws, "conversations"] as const,
     dashboard: () => ["ws", ws, "dashboard"] as const,
+    /** Your starred messages (private). Never persisted. */
+    starred: () => ["ws", ws, "starred"] as const,
     /** Owner, Admin and Management dashboard; `space` is the client (a space id) or "all". */
     teamDashboard: (space: string | undefined, project?: string) => ["ws", ws, "team-dashboard", space ?? "all", project ?? "all"] as const,
     /** Owner only, never persisted: which clients an Admin can see. */
@@ -48,6 +50,7 @@ export const chatKeys = {
   messages: (id: string) => ["chat", id, "messages"] as const,
   readStates: (id: string) => ["chat", id, "read-states"] as const,
   members: (id: string) => ["chat", id, "members"] as const,
+  pinnedMessages: (id: string) => ["chat", id, "pinned"] as const,
   attachmentUrl: (id: string) => ["chat", "attachment-url", id] as const,
   browse: (ws: string) => ["ws", ws, "channels-browse"] as const,
 };

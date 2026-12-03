@@ -3,7 +3,7 @@
  * menu all render from it, so they cannot drift. Pure (no React, no "@/" imports) so node:test runs it.
  */
 
-export type MessageActionId = "reply" | "copy-text" | "copy-link" | "forward" | "select" | "pin" | "edit" | "delete";
+export type MessageActionId = "reply" | "copy-text" | "copy-link" | "forward" | "select" | "star" | "pin" | "edit" | "delete";
 
 export type MessageActionContext = {
   /** The message has text (copying makes no sense for a file-only message). */
@@ -14,9 +14,12 @@ export type MessageActionContext = {
   canDelete: boolean;
   /** A deep link to this message, or null when the app has none. */
   link: string | null;
-  /** Messages can be pinned (false until the API supports it). */
+  /** Pinned messages are shared by the whole conversation: any member can pin (false for a deleted or unsent message). */
   canPin: boolean;
   pinned: boolean;
+  /** A private bookmark; optional so older callers and tests keep working. */
+  canStar?: boolean;
+  starred?: boolean;
 };
 
 export type MessageAction = {
@@ -25,6 +28,8 @@ export type MessageAction = {
   danger?: boolean;
   /** Shown as an icon in the hover toolbar too (everything is in the menus). */
   quick: boolean;
+  /** The action is currently on (a starred or pinned message): the icon is drawn filled. */
+  on?: boolean;
 };
 
 export function messageActions(ctx: MessageActionContext): MessageAction[] {
@@ -33,7 +38,8 @@ export function messageActions(ctx: MessageActionContext): MessageAction[] {
   if (ctx.link) out.push({ id: "copy-link", label: "Copy link to message", quick: false });
   out.push({ id: "forward", label: "Forward", quick: true });
   out.push({ id: "select", label: "Select", quick: true });
-  if (ctx.canPin) out.push({ id: "pin", label: ctx.pinned ? "Unpin message" : "Pin message", quick: false });
+  if (ctx.canStar) out.push({ id: "star", label: ctx.starred ? "Remove star" : "Star message", quick: true, on: ctx.starred });
+  if (ctx.canPin) out.push({ id: "pin", label: ctx.pinned ? "Unpin message" : "Pin message", quick: false, on: ctx.pinned });
   if (ctx.mine) out.push({ id: "edit", label: "Edit", quick: true });
   if (ctx.canDelete) out.push({ id: "delete", label: "Delete", danger: true, quick: true });
   return out;

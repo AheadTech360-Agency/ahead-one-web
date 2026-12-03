@@ -21,6 +21,7 @@ import { MessagesDialogs } from "@/features/messages/dialogs";
 import { MessagesIndex } from "@/features/messages/messages-index";
 import { applyNewMessage } from "@/features/messages/cache";
 import { noteTyping, openMessagesDialog, pendingStore } from "@/features/messages/stores";
+import { StarredView } from "@/features/messages/starred-view";
 import { InboxView } from "@/features/notifications/inbox";
 
 /* Development-only fixtures. Times are relative to now so day separators read naturally. */
@@ -71,6 +72,9 @@ function msg(conv: string, author: UserSummary, minsAgo: number, body: string, e
     reply_to: null,
     forwarded: false,
     forwarded_from: null,
+    starred: false,
+    pinned_at: null,
+    pinned_by: null,
     ...extra,
   };
 }
@@ -126,6 +130,12 @@ launchMessages.push(
   msg(C_LAUNCH, MAYA, 2, "Pricing summary for the Northwind renewal.", extras({ forwarded: true, forwarded_from: null })),
 );
 
+/* Starred (private) and pinned (shared) message fixtures. */
+const withStarsPins = (m: Message, e: { starred?: boolean; pinned_at?: string | null; pinned_by?: UserSummary | null }) => Object.assign(m, e);
+withStarsPins(launchMessages[3], { pinned_at: at(50), pinned_by: DANIEL });
+withStarsPins(launchMessages[4], { pinned_at: at(30), pinned_by: ME, starred: true });
+withStarsPins(launchMessages[9], { starred: true });
+
 const dmMaya: Message[] = [
   msg(D_MAYA, MAYA, 180, "Do you have ten minutes before standup?"),
   msg(D_MAYA, ME, 175, "Yes, grabbing coffee. Call in 5?"),
@@ -153,6 +163,9 @@ function conv(id: string, kind: "dm" | "channel", rest: Partial<Conversation>): 
     last_read_message_id: null,
     muted: false,
     pinned_at: null,
+    tasks_enabled: false,
+    tasks_project_id: null,
+    tasks_list_id: null,
     created_at: at(60 * 24 * 30),
     ...rest,
   };
@@ -235,6 +248,14 @@ function seed(qc: QueryClient, empty: boolean) {
   const page = (items: Message[]) => ({ pages: [{ items: [...items].reverse(), next_cursor: null }], pageParams: [undefined] });
   qc.setQueryData(chatKeys.messages(C_LAUNCH), page(launchMessages));
   qc.setQueryData(chatKeys.messages(D_MAYA), page(dmMaya));
+  qc.setQueryData(chatKeys.pinnedMessages(C_LAUNCH), empty ? [] : [launchMessages[4], launchMessages[3]]);
+  const starredRows = [launchMessages[9], launchMessages[4]].map((m, i) => ({
+    message: m,
+    conversation: { id: C_LAUNCH, kind: "channel" as const, name: "northwind-launch" },
+    starred_at: at(20 + i),
+  }));
+  starredRows.push({ message: dmMaya[3], conversation: { id: D_MAYA, kind: "dm" as never, name: null, partner: MAYA } as never, starred_at: at(300) });
+  qc.setQueryData(qk.workspace(WS).starred(), { pages: [{ items: empty ? [] : starredRows, next_cursor: null }], pageParams: [undefined] });
   qc.setQueryData(chatKeys.messages(C_EMPTY), page([]));
   qc.setQueryData(chatKeys.members(C_LAUNCH), [ME, MAYA, DANIEL, PRIYA, TOMAS, HANNAH]);
   qc.setQueryData(chatKeys.members(C_EMPTY), [ME, KENJI, TOMAS]);
@@ -326,6 +347,8 @@ function Mock() {
       <AppShell>
         {view === "inbox" ? (
           <InboxView />
+        ) : view === "starred" ? (
+          <StarredView />
         ) : (
           <div className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] md:grid-cols-[300px_minmax(0,1fr)]">
             <ConversationList activeId={view === "index" ? undefined : c} isIndex={view === "index"} />

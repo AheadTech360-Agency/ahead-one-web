@@ -1,6 +1,6 @@
 "use client";
 
-import { Hash, Lock, MessagesSquare, Pin, Plus } from "lucide-react";
+import { Hash, Lock, MessagesSquare, Pin, Plus, Star } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useConversations } from "@/lib/api/hooks";
@@ -17,7 +17,7 @@ import { useLeaving, useRevealOnce, useSettled } from "@/components/shell/sideba
 import { sbRow, sbRowActive, sbRowIdle } from "@/components/shell/sidebar-styles";
 import { NewConversationMenu } from "./conversation-list";
 import { conversationLabel, conversationName, dmPartner } from "./format";
-import { ConversationItemMenu, isPinned } from "./pin-menu";
+import { ConversationContextArea, ConversationItemMenu, isPinned } from "./pin-menu";
 import { splitPinned } from "./reply-forward";
 import { openMessagesDialog } from "./stores";
 
@@ -70,10 +70,10 @@ function ConversationList({ list, meId, onNavigate }: { list: Conversation[]; me
           aria-hidden={leaving || undefined}
           inert={leaving}
         >
-          <div className="sb-item-inner group/item relative">
+          <ConversationContextArea c={c} className="sb-item-inner group/item relative">
             <ConversationLink c={c} meId={meId} onNavigate={onNavigate} />
             {!leaving && <ConversationItemMenu c={c} name={conversationName(c, meId)} />}
-          </div>
+          </ConversationContextArea>
         </li>
       ))}
     </ul>
@@ -92,6 +92,7 @@ export function SidebarMessages({ onNavigate }: { onNavigate?: () => void }) {
     .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""));
   const dms = rest.filter((c) => c.kind === "dm");
   const allActive = pathname === "/messages";
+  const starredActive = pathname === "/starred";
 
   const body = (list: Conversation[], empty: React.ReactNode) =>
     (q.isPending && workspaceId) || (!workspaceId && meStatus === "pending") ? (
@@ -155,6 +156,16 @@ export function SidebarMessages({ onNavigate }: { onNavigate?: () => void }) {
       >
         <MessagesSquare className={cn("size-4 shrink-0", allActive ? "text-fg" : "text-fg-faint")} strokeWidth={1.75} aria-hidden />
         <span className="min-w-0 flex-1 truncate">All messages</span>
+      </Link>
+      <Link
+        href="/starred"
+        onClick={onNavigate}
+        aria-current={starredActive ? "page" : undefined}
+        data-active={starredActive}
+        className={cn(rowBase, "gap-2.5", starredActive ? sbRowActive : sbRowIdle)}
+      >
+        <Star className={cn("size-4 shrink-0", starredActive ? "text-fg" : "text-fg-faint")} strokeWidth={1.75} aria-hidden />
+        <span className="min-w-0 flex-1 truncate">Starred</span>
       </Link>
       {pinned.length > 0 && (
         <>
