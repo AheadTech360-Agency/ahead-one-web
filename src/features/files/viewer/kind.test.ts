@@ -38,7 +38,8 @@ test("Office files get the info card, HTML stays download only, never previewed"
     assert.equal(canPreview(m, n), false, n);
   }
   assert.equal(viewerKind("text/html", "email.html"), "html");
-  assert.equal(canPreview("text/html", "email.html"), false);
+  assert.equal(canPreview("text/html", "email.html"), true);
+  assert.equal(canPreview("application/octet-stream", "page.htm"), true);
   assert.equal(canPreview("application/zip", "a.zip"), false);
 });
 

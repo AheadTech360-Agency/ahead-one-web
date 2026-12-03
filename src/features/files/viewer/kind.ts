@@ -58,10 +58,10 @@ export function viewerKind(mime: string, filename = ""): ViewerKind {
   return "other";
 }
 
-/** Kinds this viewer draws itself. Used to decide whether a chip offers Preview. */
+/** Kinds this viewer draws itself (HTML included, in a sandbox). Used to decide whether a chip offers Preview. */
 export function canPreview(mime: string, filename = ""): boolean {
   const k = viewerKind(mime, filename);
-  return k === "image" || k === "pdf" || k === "markdown" || k === "csv" || k === "json" || k === "code" || k === "text";
+  return k === "image" || k === "pdf" || k === "markdown" || k === "csv" || k === "json" || k === "code" || k === "text" || k === "html";
 }
 
 export const isTextKind = (k: ViewerKind) => k === "markdown" || k === "csv" || k === "json" || k === "code" || k === "text";
