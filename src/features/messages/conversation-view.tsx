@@ -2,17 +2,16 @@
 
 import { Bell, BellOff, ChevronLeft, CircleAlert, FolderOpen, Forward, Hash, Info, ListChecks, Lock, MoreHorizontal, RotateCw, Users, WifiOff } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { errorMessage, isApiError } from "@/lib/api/client";
 import { useConversations } from "@/lib/api/hooks";
 import type { Conversation, Message } from "@/lib/api/types";
-import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/lib/workspace";
-import { useStoredState } from "@/lib/hooks/use-stored-state";
-import { canToggleChatTasks } from "./chat-tasks";
+import { Tabs, TabsList, TabsTrigger } from "@/ui/tabs";
+import { canToggleChatTasks, chatTabHref, chatTabStorageKey, resolveChatTab, type ChatTab } from "./chat-tasks";
 import { useSetChatTasks } from "./chat-tasks-api";
-import { ChatTasksPanel } from "./chat-tasks-panel";
+import { ChatTasksView, useChatOpenCount } from "./chat-tasks-view";
 import { Avatar } from "@/ui/avatar";
 import { Button } from "@/ui/button";
 import { EmptyState } from "@/ui/empty-state";
@@ -96,7 +95,7 @@ function ConversationMenu({ c }: { c: Conversation }) {
   );
 }
 
-function Header({ c, meId, onDetails, onFiles, tasksOpen, onTasks }: { c: Conversation; meId?: string; onDetails: () => void; onFiles: () => void; tasksOpen: boolean; onTasks: () => void }) {
+function Header({ c, meId, onDetails, onFiles }: { c: Conversation; meId?: string; onDetails: () => void; onFiles: () => void }) {
   const partner = c.kind === "dm" ? dmPartner(c, meId) : undefined;
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border-subtle px-2 sm:px-4">
@@ -134,11 +133,6 @@ function Header({ c, meId, onDetails, onFiles, tasksOpen, onTasks }: { c: Conver
       </div>
       <ConnectionNote />
       {c.is_member && <ConversationMenu c={c} />}
-      {c.is_member && c.tasks_enabled && (
-        <Button size="sm" variant={tasksOpen ? "secondary" : "ghost"} aria-pressed={tasksOpen} onClick={onTasks}>
-          <ListChecks aria-hidden /> Tasks
-        </Button>
-      )}
       {c.is_member && (
         <IconButton label="Files in this conversation" onClick={onFiles}>
           <FolderOpen aria-hidden />
@@ -161,6 +155,25 @@ function Header({ c, meId, onDetails, onFiles, tasksOpen, onTasks }: { c: Conver
         </>
       )}
     </header>
+  );
+}
+
+function ChatTabs({ c, tab, onTab }: { c: Conversation; tab: ChatTab; onTab: (t: ChatTab) => void }) {
+  const count = useChatOpenCount(c);
+  return (
+    <Tabs value={tab} onValueChange={(v) => onTab(v as ChatTab)} className="shrink-0 px-2 sm:px-4">
+      <TabsList aria-label="Conversation sections" className="gap-4">
+        <TabsTrigger value="messages">Messages</TabsTrigger>
+        <TabsTrigger value="tasks">
+          <ListChecks className="size-3.5" aria-hidden /> Tasks
+          {count !== undefined && (
+            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-active px-1 text-11 font-medium text-fg-muted tabular" aria-label={`${count} open`}>
+              {count}
+            </span>
+          )}
+        </TabsTrigger>
+      </TabsList>
+    </Tabs>
   );
 }
 
@@ -217,8 +230,30 @@ function Loaded({ c }: { c: Conversation }) {
   const meId = me?.user.id;
   const [details, setDetails] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
-  const [tasksOpen, setTasksOpen] = useStoredState<boolean>(`ahead-one.chat-tasks.${c.id}`, false);
-  const showTasks = tasksOpen && c.tasks_enabled && c.is_member;
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const tasksOn = c.tasks_enabled && c.is_member;
+  // Last tab per conversation lives in sessionStorage; the URL (?tab=tasks) wins so a link opens the right tab.
+  const [stored, setStored] = useState<string | null>(() => {
+    try {
+      return window.sessionStorage.getItem(chatTabStorageKey(c.id));
+    } catch {
+      return null;
+    }
+  });
+  const tab = resolveChatTab(params.get("tab"), stored, tasksOn);
+  const showTasks = tab === "tasks";
+  const changeTab = useCallback(
+    (next: ChatTab) => {
+      setStored(next);
+      try {
+        window.sessionStorage.setItem(chatTabStorageKey(c.id), next);
+      } catch {}
+      // Instant: the URL follows without a server round trip (useSearchParams picks up history changes).
+      window.history.replaceState(null, "", chatTabHref(pathname, params.toString(), next));
+    },
+    [c.id, pathname, params],
+  );
   const [editingId, setEditingId] = useState<string | null>(null);
   const [atBottom, setAtBottom] = useState(true);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
@@ -280,7 +315,7 @@ function Loaded({ c }: { c: Conversation }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef({ c, newest, atBottom });
   useEffect(() => {
-    latest.current = { c, newest, atBottom };
+    latest.current = { c, newest, atBottom: atBottom && !showTasks };
   });
   const check = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
@@ -324,11 +359,13 @@ function Loaded({ c }: { c: Conversation }) {
         composer.current?.addFiles([...e.dataTransfer.files]);
       }}
     >
-      <Header c={c} meId={meId} onDetails={() => setDetails(true)} onFiles={() => setFilesOpen(true)} tasksOpen={showTasks} onTasks={() => setTasksOpen((v) => !v)} />
-      {c.is_member && <PinnedBar c={c} people={people} />}
-      <div className="flex min-h-0 flex-1">
-      <div className={cn("flex min-w-0 flex-1 flex-col", showTasks && "max-md:hidden")}>
-      {c.is_member ? (
+      <Header c={c} meId={meId} onDetails={() => setDetails(true)} onFiles={() => setFilesOpen(true)} />
+      {tasksOn && <ChatTabs c={c} tab={tab} onTab={changeTab} />}
+      {c.is_member && !showTasks && <PinnedBar c={c} people={people} />}
+      <div className="flex min-h-0 flex-1 flex-col">
+      {showTasks && tasksOn ? (
+        <ChatTasksView c={c} meId={meId} people={candidates} />
+      ) : c.is_member ? (
         <>
           <MessageList
             conversation={c}
@@ -383,8 +420,6 @@ function Loaded({ c }: { c: Conversation }) {
       ) : c.kind === "channel" && !c.is_private ? (
         <JoinPanel c={c} />
       ) : null}
-      </div>
-      {showTasks && <ChatTasksPanel c={c} people={candidates} onClose={() => setTasksOpen(false)} className="w-full shrink-0 md:w-[340px]" />}
       </div>
       {selecting && (
         <SelectionBar
