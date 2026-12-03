@@ -9,6 +9,7 @@ import { MoveToSharedDialog } from "@/features/personal/move-to-shared";
 import { isPersonalProject } from "@/features/personal/logic";
 import { errorMessage, isApiError } from "@/lib/api/client";
 import { useTree } from "@/lib/api/hooks";
+import { useChatOfProject } from "../lib/chat-project";
 import type { JsonValue, Task, TaskDetail as TaskDetailData, UserSummary } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
 import { useWorkspace } from "@/lib/workspace";
@@ -135,6 +136,7 @@ function DetailBody({
   const { task, project, list, statuses } = detail;
   const panel = layout === "panel";
   const tree = useTree(useWorkspace().workspaceId);
+  const chat = useChatOfProject(project.id);
 
   const properties = (
     <dl
@@ -158,8 +160,8 @@ function DetailBody({
       {!panel && (
         <>
           <Prop label="List">
-            <Link href={`/l/${list.id}`} className="truncate px-1 text-fg hover:underline">
-              {list.name}
+            <Link href={chat ? chat.href : `/l/${list.id}`} className="truncate px-1 text-fg hover:underline">
+              {chat ? "Chat tasks" : list.name}
             </Link>
           </Prop>
           <Prop label="Created">
@@ -253,7 +255,7 @@ function DetailBody({
                 ) : (
                   <>
                     In{" "}
-                    <Link href={`/p/${project.id}`} className="font-medium text-fg hover:underline">
+                    <Link href={chat ? chat.href : `/p/${project.id}`} className="font-medium text-fg hover:underline">
                       {project.name}
                     </Link>
                   </>
@@ -325,6 +327,7 @@ function Toolbar({
   const [copied, setCopied] = useState(false);
   const { workspaceId } = useWorkspace();
   const isPrivate = isPersonalProject(useTree(workspaceId).data, project.id);
+  const chat = useChatOfProject(project.id);
 
   async function copy() {
     try {
@@ -352,13 +355,13 @@ function Toolbar({
         {isPrivate ? (
           <span className="truncate">Private, only you</span>
         ) : (
-          <Link href={`/p/${project.id}`} className="truncate hover:text-fg hover:underline">
+          <Link href={chat ? chat.href : `/p/${project.id}`} className="truncate hover:text-fg hover:underline">
             {project.name}
           </Link>
         )}
         <span aria-hidden>/</span>
-        <Link href={`/l/${list.id}`} className="truncate hover:text-fg hover:underline">
-          {list.name}
+        <Link href={chat ? chat.href : `/l/${list.id}`} className="truncate hover:text-fg hover:underline">
+          {chat ? "Tasks" : list.name}
         </Link>
       </nav>
       <IconButton label={copied ? "Link copied" : "Copy link"} size="sm" onClick={() => void copy()}>
@@ -382,7 +385,7 @@ function Toolbar({
                 <FolderInput aria-hidden /> Move to a shared project
               </DropdownMenuItem>
             )}
-            {!isPrivate && !task.parent_task_id && (
+            {!isPrivate && !chat && !task.parent_task_id && (
               <DropdownMenuItem onSelect={() => setMoveToList(true)}>
                 <FolderInput aria-hidden /> Move to another list
               </DropdownMenuItem>
@@ -394,7 +397,7 @@ function Toolbar({
         </DropdownMenu>
       )}
       {onClose && <CloseButton onClose={onClose} />}
-      {!isPrivate && !task.parent_task_id && <MoveTaskDialog task={task} open={moveToList} onOpenChange={setMoveToList} />}
+      {!isPrivate && !chat && !task.parent_task_id && <MoveTaskDialog task={task} open={moveToList} onOpenChange={setMoveToList} />}
       {isPrivate && <MoveToSharedDialog task={task} open={moveOpen} onOpenChange={setMoveOpen} />}
       <ConfirmDialog
         open={confirm}
@@ -412,7 +415,7 @@ function Toolbar({
             onSuccess: () => {
               toast.success("Task deleted", { description: task.title });
               if (onDeleted) onDeleted();
-              else router.push(`/l/${list.id}`);
+              else router.push(chat ? chat.href : `/l/${list.id}`);
             },
           });
         }}
