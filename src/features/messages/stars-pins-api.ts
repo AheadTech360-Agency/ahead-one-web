@@ -8,6 +8,7 @@ import type { Message, StarredMessage, UserSummary } from "@/lib/api/types";
 import { toast } from "@/ui/toaster";
 import { upsertMessage } from "./cache";
 import { MAX_PINNED_MESSAGES } from "./contract";
+import { keepReactions, type Reaction } from "./reactions";
 import { dropStarred, keepStar, mapMessageInPages, pinnedListWith, PIN_MESSAGES_MESSAGE, withMessagePinned, withStarred } from "./stars-pins";
 
 type StarredPage = { items: StarredMessage[]; next_cursor: string | null };
@@ -120,7 +121,9 @@ export function useStarMessage(ws: string | undefined) {
 export function applyMessageUpdate(qc: QueryClient, m: Message) {
   const data = qc.getQueryData<MessagePages>(chatKeys.messages(m.conversation_id));
   const known = data?.pages.flatMap((p) => p.items).find((x) => x.id === m.id);
-  upsertMessage(qc, keepStar(m as Message & { starred?: boolean }, known as (Message & { starred?: boolean }) | undefined));
+  // The event never carries our own star, and may lack reactions on an older server: keep what we knew.
+  const merged = keepStar(m as Message & { starred?: boolean }, known as (Message & { starred?: boolean }) | undefined);
+  upsertMessage(qc, keepReactions(merged as Message & { reactions?: Reaction[] }, known as (Message & { reactions?: Reaction[] }) | undefined));
   refreshPinsAndStars(qc, m.conversation_id);
 }
 

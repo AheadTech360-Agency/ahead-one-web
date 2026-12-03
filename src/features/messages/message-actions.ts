@@ -3,7 +3,7 @@
  * menu all render from it, so they cannot drift. Pure (no React, no "@/" imports) so node:test runs it.
  */
 
-export type MessageActionId = "reply" | "copy-text" | "copy-link" | "forward" | "select" | "star" | "pin" | "edit" | "delete";
+export type MessageActionId = "react" | "reply" | "copy-text" | "copy-link" | "forward" | "select" | "star" | "pin" | "edit" | "delete";
 
 export type MessageActionContext = {
   /** The message has text (copying makes no sense for a file-only message). */
@@ -18,6 +18,8 @@ export type MessageActionContext = {
   canPin: boolean;
   pinned: boolean;
   /** A private bookmark; optional so older callers and tests keep working. */
+  /** Reactions are allowed (false for a deleted message). */
+  canReact?: boolean;
   canStar?: boolean;
   starred?: boolean;
 };
@@ -33,7 +35,10 @@ export type MessageAction = {
 };
 
 export function messageActions(ctx: MessageActionContext): MessageAction[] {
-  const out: MessageAction[] = [{ id: "reply", label: "Reply", quick: true }];
+  const out: MessageAction[] = [];
+  // "react" is drawn as the quick emoji row (with a "+"), not as a list item.
+  if (ctx.canReact) out.push({ id: "react", label: "Add reaction", quick: false });
+  out.push({ id: "reply", label: "Reply", quick: true });
   if (ctx.hasText) out.push({ id: "copy-text", label: "Copy text", quick: true });
   if (ctx.link) out.push({ id: "copy-link", label: "Copy link to message", quick: false });
   out.push({ id: "forward", label: "Forward", quick: true });

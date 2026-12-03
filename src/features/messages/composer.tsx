@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, AtSign, Bold, CircleAlert, Code, FileText, Italic, List, ListOrdered, RotateCw, X } from "lucide-react";
+import { ArrowUp, AtSign, Bold, CircleAlert, Code, FileText, Italic, List, ListOrdered, RotateCw, Smile, X } from "lucide-react";
 import {
   forwardRef,
   useCallback,
@@ -20,6 +20,9 @@ import { Button } from "@/ui/button";
 import { IconButton } from "@/ui/icon-button";
 import { Spinner } from "@/ui/spinner";
 import { toast } from "@/ui/toaster";
+import { EmojiPicker } from "@/features/emoji/emoji-picker";
+import { useEmoji } from "@/features/emoji/data";
+import { completedShortcode, insertAt, shortcodeQuery, suggestShortcodes } from "@/features/emoji/logic";
 import { ChooseFilesForChat } from "@/features/files/choose-files-targets";
 import { RecordIconButton } from "@/features/recorder/record-button";
 import { useRealtimeSend } from "@/features/realtime/provider";
@@ -119,6 +122,9 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   const [choosing, setChoosing] = useState(false);
   const [popup, setPopup] = useState<{ query: string; start: number } | null>(null);
   const [highlight, setHighlight] = useState(0);
+  const [sc, setSc] = useState<{ query: string; start: number } | null>(null);
+  const [scHi, setScHi] = useState(0);
+  const emojiCats = useEmoji(sc !== null);
   const [dragging, setDragging] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -171,6 +177,33 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
       .map((x) => x.u);
   }, [popup, candidates, meId]);
   const popupOpen = popup !== null && matches.length > 0;
+  const scMatches = useMemo(() => (sc && emojiCats ? suggestShortcodes(emojiCats, sc.query) : []), [sc, emojiCats]);
+  const scOpen = !popupOpen && scMatches.length > 0;
+
+  /** Put text at the caret (or over the selection), keep focus, and put the caret after it. */
+  function insertText(insert: string) {
+    const el = area.current;
+    if (!el || disabled) return;
+    const r = insertAt(el.value, el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length, insert);
+    setText(r.value);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(r.caret, r.caret);
+    });
+  }
+
+  function pickShortcode(char: string) {
+    const el = area.current;
+    if (!el || !sc) return;
+    const caret = el.selectionStart;
+    const r = insertAt(text, sc.start, caret, char);
+    setText(r.value);
+    setSc(null);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(r.caret, r.caret);
+    });
+  }
 
   const addFiles = useCallback(
     (files: File[]) => {
@@ -293,8 +326,20 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
 
   function onChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
     const value = e.target.value;
+    const caret = e.target.selectionStart;
+    const done = emojiCats ? completedShortcode(value, caret, emojiCats) : null;
+    if (done) {
+      const r = insertAt(value, done.start, caret, done.char);
+      setText(r.value);
+      setSc(null);
+      requestAnimationFrame(() => area.current?.setSelectionRange(r.caret, r.caret));
+      return;
+    }
     setText(value);
-    syncPopup(value, e.target.selectionStart);
+    syncPopup(value, caret);
+    const q = isEdit ? null : shortcodeQuery(value, caret);
+    setSc(q);
+    if (q?.query !== sc?.query) setScHi(0);
     if (!isEdit && value.trim() && Date.now() - lastTyping.current > TYPING_EVERY) {
       if (sendFrame({ type: "typing", conversation_id: conversationId })) lastTyping.current = Date.now();
     }
@@ -318,6 +363,25 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
         e.preventDefault();
         e.stopPropagation();
         setPopup(null);
+        return;
+      }
+    }
+    if (scOpen && sc) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const d = e.key === "ArrowDown" ? 1 : -1;
+        setScHi((h) => (h + d + scMatches.length) % scMatches.length);
+        return;
+      }
+      if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault();
+        pickShortcode((scMatches[scHi] ?? scMatches[0]).char);
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setSc(null);
         return;
       }
     }
@@ -423,6 +487,33 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
         </div>
       )}
 
+      {scOpen && (
+        <div
+          role="listbox"
+          aria-label="Emoji suggestions"
+          className="absolute bottom-full left-0 z-[var(--z-popover)] mb-1.5 w-64 max-w-full rounded-md border border-border bg-surface-raised p-1 shadow-popover animate-in-pop"
+        >
+          {scMatches.map((e, i) => (
+            <div
+              key={e.code}
+              role="option"
+              aria-selected={i === scHi}
+              onMouseDown={(ev) => {
+                ev.preventDefault();
+                pickShortcode(e.char);
+              }}
+              onMouseEnter={() => setScHi(i)}
+              className={cn("flex h-9 cursor-default items-center gap-2.5 rounded-xs px-2 text-13", i === scHi && "bg-hover")}
+            >
+              <span className="w-6 text-center text-20" aria-hidden>
+                {e.char}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-fg">:{e.code}:</span>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div
         className={cn(
           "rounded-md border bg-surface transition-[border-color,box-shadow] duration-[var(--dur-fast)]",
@@ -488,7 +579,10 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
             if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) syncPopup(e.currentTarget.value, e.currentTarget.selectionStart);
           }}
           onClick={(e) => syncPopup(e.currentTarget.value, e.currentTarget.selectionStart)}
-          onBlur={() => setPopup(null)}
+          onBlur={() => {
+            setPopup(null);
+            setSc(null);
+          }}
           onPaste={onPaste}
           role="combobox"
           aria-expanded={popupOpen}
@@ -553,6 +647,14 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
               </IconButton>
             </>
           )}
+          <EmojiPicker onPick={insertText} onCloseFocus={(e) => {
+            e.preventDefault();
+            area.current?.focus();
+          }}>
+            <IconButton label="Add emoji" size="sm" disabled={disabled}>
+              <Smile aria-hidden />
+            </IconButton>
+          </EmojiPicker>
           {!isEdit && <span aria-hidden className="mx-0.5 h-4 w-px bg-border" />}
           {FORMAT_BUTTONS.map((f) => (
             <IconButton

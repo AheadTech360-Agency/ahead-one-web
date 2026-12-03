@@ -37,6 +37,10 @@ import { forwardedFrom, isForwarded, replyOf } from "./contract";
 import { ForwardDialog } from "./forward-dialog";
 import { messageActions, shouldOpenMessageMenu, type MessageActionId } from "./message-actions";
 import { MessageContextMenuContent, MessageToolbar } from "./message-menu";
+import { EmojiPicker } from "@/features/emoji/emoji-picker";
+import { ReactionChips } from "./reaction-chips";
+import { reactionsOf } from "./reactions-contract";
+import { useReact } from "./reactions-api";
 import { ForwardedLabel, ReplyQuote } from "./reply-quote";
 import { usePendingMessages, type PendingMessage } from "./stores";
 import { usePinMessage, useStarMessage } from "./stars-pins-api";
@@ -136,6 +140,10 @@ function MessageRow({
   const { workspaceId } = useWorkspace();
   const star = useStarMessage(workspaceId);
   const pin = usePinMessage();
+  const react = useReact(meId);
+  const reactions = reactionsOf(m);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const myEmojis = useMemo(() => reactions.filter((r) => meId && r.user_ids.includes(meId)).map((r) => r.emoji), [reactions, meId]);
   const starred = m.starred;
   const pinned = m.pinned_at !== null;
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -143,10 +151,12 @@ function MessageRow({
   const decoded = useMemo(() => (editing ? decodeMentions(m.body, people) : null), [editing, m.body, people]);
   const interactive = !m.deleted && !editing && !selecting;
   // One list feeds the hover toolbar, the "..." menu and the right-click menu. Delete is author-only in the API.
-  const actions = messageActions({ hasText: Boolean(m.body), mine, canDelete: mine, link: null, canPin: true, pinned, canStar: true, starred });
+  const actions = messageActions({ hasText: Boolean(m.body), mine, canDelete: mine, link: null, canPin: true, pinned, canStar: true, starred, canReact: !m.deleted });
 
   function run(id: MessageActionId) {
     switch (id) {
+      case "react":
+        return setPickerOpen(true);
       case "reply":
         return onReply();
       case "copy-text":
@@ -262,6 +272,7 @@ function MessageRow({
               <MessageText body={m.body} people={people} meId={meId} edited={Boolean(m.edited_at)} className="text-14 leading-[22px] text-fg" />
             )}
             <Attachments items={m.attachments} />
+            <ReactionChips reactions={reactions} meId={meId} people={people} onToggle={(e) => react(m, e)} />
             {belowReceipt}
           </>
         )}
@@ -274,7 +285,12 @@ function MessageRow({
       )}
       {receipt && !m.deleted && !editing && <span className="mt-1.5 shrink-0 self-end pb-0.5 group-hover/row:invisible">{receipt}</span>}
 
-      {interactive && <MessageToolbar actions={actions} run={run} />}
+      {interactive && <MessageToolbar actions={actions} run={run} react={{ onReact: (e) => react(m, e), mine: myEmojis }} />}
+      {interactive && (
+        <EmojiPicker open={pickerOpen} onOpenChange={setPickerOpen} side="bottom" align="end" onPick={(e) => react(m, e)} onCloseFocus={(e) => e.preventDefault()}>
+          <span aria-hidden className="pointer-events-none absolute right-6 top-0 size-0" />
+        </EmojiPicker>
+      )}
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
@@ -291,7 +307,7 @@ function MessageRow({
       />
     </div>
     </ContextMenuTrigger>
-    {interactive && <MessageContextMenuContent actions={actions} run={run} />}
+    {interactive && <MessageContextMenuContent actions={actions} run={run} react={{ onReact: (e) => react(m, e), mine: myEmojis }} />}
     </ContextMenu>
   );
 }
