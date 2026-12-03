@@ -43,10 +43,10 @@ const VIEWS: { value: ViewKind; label: string; icon: typeof ListIcon; key: strin
 ];
 
 /** Segmented switcher. Labels show from sm up; below that the icons keep their names. */
-export function ViewSwitcher({ value, onChange }: { value: ViewKind; onChange: (v: ViewKind) => void }) {
+export function ViewSwitcher({ value, onChange, views }: { value: ViewKind; onChange: (v: ViewKind) => void; views?: readonly ViewKind[] }) {
   return (
     <div role="radiogroup" aria-label="View" className="inline-flex h-8 items-center rounded-sm bg-surface-sunken p-0.5">
-      {VIEWS.map((v) => {
+      {VIEWS.filter((v) => !views || views.includes(v.value)).map((v) => {
         const on = value === v.value;
         return (
           <Tooltip key={v.value} content={`${v.label} view`} shortcut={["Alt", v.key]}>
