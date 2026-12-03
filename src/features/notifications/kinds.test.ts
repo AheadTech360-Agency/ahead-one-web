@@ -22,6 +22,14 @@ describe("notification kinds", () => {
     assert.equal(kindInfo("app_connected").label, "App");
     assert.equal(deepLink("app_connected", undefined), "/settings/connected-apps");
   });
+  it("reaction is a Messages kind that jumps to the reacted message", () => {
+    const info = kindInfo("reaction");
+    assert.equal(info.label, "Reaction");
+    assert.equal(info.group, "Messages");
+    assert.equal(deepLink("reaction", "/messages/c1?message=m1", "c1"), "/messages/c1?message=m1");
+    assert.equal(deepLink("reaction", undefined, "c1"), "/messages/c1");
+    assert.equal(groupPrefs([{ kind: "reaction" }])[0].rows[0].title, "Reactions");
+  });
   it("unknown kinds degrade to a generic row", () => {
     assert.equal(kindInfo("brand_new").label, "Update");
     assert.equal(deepLink("brand_new", undefined), "/inbox");

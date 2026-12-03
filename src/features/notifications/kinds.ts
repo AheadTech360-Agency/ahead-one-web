@@ -20,7 +20,8 @@ export type PendingKind =
   | "client_access_changed"
   | "project_archived"
   | "space_archived"
-  | "app_connected";
+  | "app_connected"
+  | "reaction";
 export type KnownKind =
   | "task_assigned"
   | "mentioned"
@@ -51,6 +52,7 @@ const chat = ({ conversationId }: { conversationId?: string | null }) => (conver
 export const KIND_INFO: Record<KnownKind, KindInfo> = {
   direct_message: { label: "Message", title: "Direct messages", description: "New messages sent to you", group: "Messages", fallback: chat },
   channel_message: { label: "Channel", title: "Channel messages", description: "New messages in channels you are in", group: "Messages", fallback: chat },
+  reaction: { label: "Reaction", title: "Reactions", description: "Someone reacts to your message", group: "Messages", fallback: chat },
   mentioned: { label: "Mention", title: "Mentions", description: "Someone @mentions you", group: "Mentions", fallback: inbox },
   task_assigned: { label: "Assigned", title: "Assigned to me", description: "Someone assigns you a task", group: "Tasks", fallback: () => "/my-tasks" },
   task_comment: { label: "Comment", title: "Comments", description: "New comments on tasks you follow", group: "Tasks", fallback: inbox },

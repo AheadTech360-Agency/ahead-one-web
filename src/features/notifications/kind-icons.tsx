@@ -10,6 +10,7 @@ import {
   MessageSquare,
   MessagesSquare,
   RefreshCcw,
+  SmilePlus,
   KeyRound,
   PlugZap,
   ShieldCheck,
@@ -41,6 +42,7 @@ export const KIND_ICON: Record<NotificationKind | KnownKind, LucideIcon> = {
   project_archived: Archive,
   space_archived: Archive,
   app_connected: PlugZap,
+  reaction: SmilePlus,
   app_update: Smartphone,
 };
 
