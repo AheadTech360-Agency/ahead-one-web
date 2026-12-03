@@ -76,6 +76,7 @@ function msg(conv: string, author: UserSummary, minsAgo: number, body: string, e
     starred: false,
     pinned_at: null,
     pinned_by: null,
+    reactions: [],
     ...extra,
   };
 }

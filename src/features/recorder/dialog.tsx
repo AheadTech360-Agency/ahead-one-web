@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, CircleAlert, Copy, Download, Eye, Link2, Lock, Mic, MicOff, Monitor, RotateCw, Share2, Volume2 } from "lucide-react";
+import { CheckCircle2, CircleAlert, Copy, Download, Eye, Link2, Lock, Mic, MicOff, Monitor, Pencil, RotateCw, Share2, Volume2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,7 @@ import { Dialog, DialogBody, DialogContent, DialogFooter } from "@/ui/dialog";
 import { Input } from "@/ui/input";
 import { Spinner } from "@/ui/spinner";
 import { copyFileLink, copyPublicLink } from "../files/copy-link";
+import { RenameFileDialog } from "../files/rename";
 import { PeoplePicker, ShareDialog } from "../files/share-dialog";
 import { TaskPicker } from "../files/task-picker";
 import { useRecorderInternal, type RecorderTarget } from "./provider";
@@ -154,6 +155,7 @@ function Review() {
   const r = useRecorderInternal();
   const [picking, setPicking] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const rev = r.review;
   if (r.phase === "processing" || !rev) {
     return (
@@ -310,6 +312,11 @@ function Review() {
           </Button>
         )}
         {r.save.status === "saved" && (
+          <Button variant="secondary" onClick={() => setRenaming(true)} data-testid="recording-rename">
+            <Pencil aria-hidden /> Rename
+          </Button>
+        )}
+        {r.save.status === "saved" && (
           <Button variant="secondary" onClick={() => setSharing(true)} data-testid="recording-share">
             <Share2 aria-hidden /> Share
           </Button>
@@ -339,6 +346,11 @@ function Review() {
           </Button>
         )}
       </DialogFooter>
+      <RenameFileDialog
+        file={renaming && r.save.status === "saved" ? { id: r.save.attachment.id, filename: r.title || r.save.attachment.filename } : null}
+        onOpenChange={setRenaming}
+        onRenamed={(a) => r.setTitle(a.filename)}
+      />
       <ShareDialog
         file={sharing && r.save.status === "saved" ? { id: r.save.attachment.id, filename: r.save.attachment.filename } : null}
         onOpenChange={setSharing}
