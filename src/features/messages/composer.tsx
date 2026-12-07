@@ -33,6 +33,10 @@ import { MAX_ATTACHMENTS, uploadAttachment } from "./api";
 import { AttachMenu } from "./attach-menu";
 import { displayName, encodeMentions, formatBytes } from "./format";
 import { continueList, toggleList, toggleMark } from "./markdown";
+import { channelPath, encodeRefs, refLabel, refQuery, taskPath } from "./references";
+import { useConversations } from "@/lib/api/hooks";
+import { useSearch } from "@/features/tasks/api";
+import { useWorkspace } from "@/lib/workspace";
 
 const FORMAT_BUTTONS = [
   { label: "Bold (Ctrl+B)", kind: "mark", mark: "**", Icon: Bold },
@@ -131,6 +135,47 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
   const lastTyping = useRef(0);
   const sendFrame = useRealtimeSend();
   const listId = useId();
+
+  // "#" references to tasks and channels (new messages only).
+  const { workspaceId } = useWorkspace();
+  const refs = useRef<Map<string, string>>(new Map());
+  const [refPop, setRefPop] = useState<{ query: string; start: number } | null>(null);
+  const [refHi, setRefHi] = useState(0);
+  const [refTerm, setRefTerm] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setRefTerm(refPop?.query.trim() ?? ""), 200);
+    return () => clearTimeout(t);
+  }, [refPop?.query]);
+  const refConvos = useConversations(refPop ? workspaceId : undefined);
+  const refTasks = useSearch(refPop ? workspaceId : undefined, refTerm);
+  const refItems = useMemo(() => {
+    if (!refPop) return [];
+    const needle = refPop.query.trim().toLowerCase();
+    const channels = (refConvos.data ?? [])
+      .filter((c) => c.kind === "channel" && c.name && c.name.toLowerCase().includes(needle))
+      .slice(0, 3)
+      .map((c) => ({ key: `c-${c.id}`, label: refLabel(c.name ?? ""), sub: "Channel", path: channelPath(c.id) }));
+    const tasks = (refTerm.length >= 2 ? (refTasks.data?.tasks ?? []) : [])
+      .slice(0, 4)
+      .map((t) => ({ key: `t-${t.id}`, label: refLabel(t.title), sub: t.project_name, path: taskPath(t.id) }));
+    return [...channels, ...tasks].slice(0, 6);
+  }, [refPop, refConvos.data, refTasks.data, refTerm]);
+  const refOpen = !isEdit && refPop !== null && refItems.length > 0;
+
+  function pickRef(item: { label: string; path: string }) {
+    const el = area.current;
+    if (!refPop || !el) return;
+    const caret = el.selectionStart;
+    const next = `${text.slice(0, refPop.start)}#${item.label} ${text.slice(caret)}`;
+    refs.current.set(item.label, `${window.location.origin}${item.path}`);
+    setText(next);
+    setRefPop(null);
+    const pos = refPop.start + item.label.length + 2;
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(pos, pos);
+    });
+  }
 
   // Keep the draft per conversation so switching away and back loses nothing.
   useEffect(() => {
@@ -292,12 +337,13 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     }
     // Drop mention labels the user deleted from the text.
     for (const label of [...mentions.current.keys()]) if (!text.includes(`@${label}`)) mentions.current.delete(label);
-    const body = encodeMentions(trimmed, mentions.current);
+    const body = encodeRefs(encodeMentions(trimmed, mentions.current), refs.current);
     const attachments = uploads.flatMap((u) => (u.attachment ? [u.attachment] : []));
     onSubmit(body, attachments);
     if (!isEdit) {
       setText("");
       mentions.current = new Map();
+      refs.current = new Map();
       setUploads([]);
       drafts.delete(conversationId);
       lastTyping.current = 0;
@@ -323,6 +369,9 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
     const q = mentionQuery(value, caret);
     setPopup(q);
     if (q?.query !== popup?.query) setHighlight(0);
+    const r = isEdit || q ? null : refQuery(value, caret);
+    setRefPop(r);
+    if (r?.query !== refPop?.query) setRefHi(0);
   }
 
   function onChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
@@ -348,6 +397,25 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
 
   function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.nativeEvent.isComposing) return;
+    if (refOpen) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const d = e.key === "ArrowDown" ? 1 : -1;
+        setRefHi((h) => (h + d + refItems.length) % refItems.length);
+        return;
+      }
+      if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault();
+        pickRef(refItems[refHi] ?? refItems[0]);
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setRefPop(null);
+        return;
+      }
+    }
     if (popupOpen) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
@@ -488,7 +556,32 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
         </div>
       )}
 
-      {scOpen && (
+      {refOpen && (
+        <div
+          role="listbox"
+          aria-label="Tasks and channels to link"
+          className="absolute bottom-full left-0 z-[var(--z-popover)] mb-1.5 w-80 max-w-full rounded-md border border-border bg-surface-raised p-1 shadow-popover animate-in-pop"
+        >
+          {refItems.map((it, i) => (
+            <div
+              key={it.key}
+              role="option"
+              aria-selected={i === refHi}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                pickRef(it);
+              }}
+              onMouseEnter={() => setRefHi(i)}
+              className={cn("flex h-9 cursor-default items-center gap-2 rounded-xs px-2 text-13", i === refHi && "bg-hover")}
+            >
+              <span className="min-w-0 flex-1 truncate text-fg">{it.label}</span>
+              <span className="max-w-[40%] truncate text-12 text-fg-faint">{it.sub}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {scOpen && !refOpen && (
         <div
           role="listbox"
           aria-label="Emoji suggestions"
@@ -582,6 +675,7 @@ export const Composer = forwardRef<ComposerHandle, Props>(function Composer(
           onClick={(e) => syncPopup(e.currentTarget.value, e.currentTarget.selectionStart)}
           onBlur={() => {
             setPopup(null);
+            setRefPop(null);
             setSc(null);
           }}
           onPaste={onPaste}

@@ -17,6 +17,8 @@ import { RecordingMeta } from "@/features/files/parts";
 import { fetchAttachmentUrl, useAttachmentUrl } from "./api";
 import { displayName, formatBytes, type People } from "./format";
 import { parseMarkdown, type Inline } from "./markdown";
+import { internalPath } from "./references";
+import { useRouter } from "next/navigation";
 
 /** Message text: a safe subset of Markdown, @mention chips and clickable links. Line breaks are kept. */
 export function MessageText({
@@ -96,6 +98,7 @@ function Lines({ lines, people, meId }: { lines: Inline[][]; people: People; meI
 }
 
 function Inlines({ nodes, people, meId }: { nodes: Inline[]; people: People; meId?: string }) {
+  const router = useRouter();
   return (
     <>
       {nodes.map((n, i) => {
@@ -133,6 +136,15 @@ function Inlines({ nodes, people, meId }: { nodes: Inline[]; people: People; meI
                 href={n.href}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
+                onClick={(e) => {
+                  // A link to a task, channel or message of this portal opens in this tab; everything else opens a new one.
+                  if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+                  const path = internalPath(n.href, window.location.origin);
+                  if (path) {
+                    e.preventDefault();
+                    router.push(path);
+                  }
+                }}
                 className="text-accent-text underline decoration-[color-mix(in_srgb,var(--accent)_40%,transparent)] hover:decoration-current"
               >
                 <Inlines nodes={n.children} people={people} meId={meId} />

@@ -44,6 +44,7 @@ import { useReact } from "./reactions-api";
 import { ForwardedLabel, ReplyQuote } from "./reply-quote";
 import { usePendingMessages, type PendingMessage } from "./stores";
 import { usePinMessage, useStarMessage } from "./stars-pins-api";
+import { messagePath } from "./references";
 
 type Row =
   | { kind: "message"; m: Message; grouped: boolean }
@@ -151,7 +152,7 @@ function MessageRow({
   const decoded = useMemo(() => (editing ? decodeMentions(m.body, people) : null), [editing, m.body, people]);
   const interactive = !m.deleted && !editing && !selecting;
   // One list feeds the hover toolbar, the "..." menu and the right-click menu. Delete is author-only in the API.
-  const actions = messageActions({ hasText: Boolean(m.body), mine, canDelete: mine, link: null, canPin: true, pinned, canStar: true, starred, canReact: !m.deleted });
+  const actions = messageActions({ hasText: Boolean(m.body), mine, canDelete: mine, link: m.deleted ? null : messagePath(m.conversation_id, m.id), canPin: true, pinned, canStar: true, starred, canReact: !m.deleted });
 
   function run(id: MessageActionId) {
     switch (id) {
@@ -164,6 +165,11 @@ function MessageRow({
           .writeText(plainBody(m.body, people))
           .then(() => toast.success("Copied to clipboard"))
           .catch(() => toast.error("Couldn't copy. Select the text and copy it instead."));
+      case "copy-link":
+        return void navigator.clipboard
+          .writeText(`${window.location.origin}${messagePath(m.conversation_id, m.id)}`)
+          .then(() => toast.success("Link copied"))
+          .catch(() => toast.error("Couldn't copy the link"));
       case "star":
         return star.mutate({ message: m, starred: !starred });
       case "pin":

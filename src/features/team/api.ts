@@ -9,7 +9,7 @@ import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient }
 import { api } from "@/lib/api/client";
 import { qk } from "@/lib/api/keys";
 import { STALE } from "@/lib/cache/stale";
-import type { MemberClients, SetMemberClients, TeamDashboard } from "@/lib/api/types";
+import type { MemberClients, SetMemberClients, TeamBreakdown, TeamDashboard } from "@/lib/api/types";
 
 /** The project is only sent together with its client (the API ignores it otherwise). */
 export const teamDashboardOptions = (ws: string | undefined, spaceId: string | undefined, enabled = true, projectId?: string) =>
@@ -30,6 +30,17 @@ export const teamDashboardOptions = (ws: string | undefined, spaceId: string | u
  */
 export function useTeamDashboard(ws: string | undefined, spaceId: string | undefined, enabled: boolean, projectId?: string) {
   return useQuery({ ...teamDashboardOptions(ws, spaceId, enabled, projectId), placeholderData: keepPreviousData });
+}
+
+/** The same numbers cut per project (who works on it) or per member (which projects they carry). */
+export function useTeamBreakdown(ws: string | undefined, by: "project" | "member", spaceId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: [...qk.workspace(ws ?? "").all, "team-breakdown", by, spaceId ?? null] as const,
+    queryFn: ({ signal }) => api<TeamBreakdown>(`/v1/workspaces/${ws}/dashboard/team/breakdown`, { query: { by, space_id: spaceId }, signal }),
+    enabled: Boolean(ws) && enabled,
+    staleTime: STALE.DASHBOARD,
+    placeholderData: keepPreviousData,
+  });
 }
 
 /* ---------- Client access of an Admin (Owner only) ---------- */

@@ -5,7 +5,8 @@ import { useState } from "react";
 import { errorMessage } from "@/lib/api/client";
 import { useCreateTask } from "@/features/tasks/api";
 import { dateOnlyIso } from "@/features/tasks/lib/dates";
-import { useMembers, useTree } from "@/lib/api/hooks";
+import { useTree } from "@/lib/api/hooks";
+import { useAssignable } from "@/features/tasks/components/task-controls";
 import type { Priority } from "@/lib/api/types";
 import { useWorkspace } from "@/lib/workspace";
 import { PRIORITIES, PriorityBadge, priorityLabel } from "@/ui/badge";
@@ -37,7 +38,6 @@ function CreateTaskForm({ onDone }: { onDone: () => void }) {
   const pathname = usePathname();
   const { workspaceId } = useWorkspace();
   const tree = useTree(workspaceId);
-  const members = useMembers(workspaceId);
   const [title, setTitle] = useState("");
   const [picked, setPicked] = useState<string | undefined>();
   const [priority, setPriority] = useState<Priority>("normal");
@@ -60,6 +60,9 @@ function CreateTaskForm({ onDone }: { onDone: () => void }) {
         ? clientSpaces(tree.data).flatMap((s) => s.projects).find((p) => p.id === routeId)?.lists[0]?.id
         : undefined;
   const listId = picked ?? fromRoute;
+  // Only people who can open the chosen list's project can be assigned.
+  const projectId = clientSpaces(tree.data).flatMap((s) => s.projects).find((p) => p.lists.some((l) => l.id === listId))?.id;
+  const assignable = useAssignable(projectId);
   const create = useCreateTask();
 
   function submit(e: React.FormEvent) {
@@ -77,7 +80,10 @@ function CreateTaskForm({ onDone }: { onDone: () => void }) {
           priority,
           due_at: due ? dateOnlyIso(due) : undefined,
           due_has_time: due ? false : undefined,
-          assignee_ids: assignees.length ? assignees : undefined,
+          // the list may have changed since people were picked: keep only those who can open its project
+          assignee_ids: assignees.filter((id) => assignable.some((u) => u.id === id)).length
+            ? assignees.filter((id) => assignable.some((u) => u.id === id))
+            : undefined,
         },
       },
       {
@@ -144,7 +150,7 @@ function CreateTaskForm({ onDone }: { onDone: () => void }) {
           </Field>
           <Field label="Assignees" optional>
             <UserPicker
-              users={(members.data ?? []).map((m) => m.user)}
+              users={assignable}
               value={assignees}
               onChange={setAssignees}
               className="w-full"

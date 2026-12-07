@@ -15,6 +15,7 @@ import { Button } from "@/ui/button";
 import { EmptyState } from "@/ui/empty-state";
 import { Skeleton } from "@/ui/skeleton";
 import { useTeamDashboard } from "./api";
+import { BreakdownSwitch, BreakdownView, type BreakdownBy } from "./components/breakdown";
 import { ClientCards, ClientPicker, ClientStrip, ViewSwitch } from "./components/clients";
 import { ProjectPicker, ProjectStrip, ScopeSwitch, type ClientScope } from "./components/projects";
 import { KpiStrip, KpiTiles } from "./components/kpis";
@@ -74,6 +75,8 @@ export function TeamHome() {
   const search = useSearchParams();
   const { setCreateTaskOpen } = useShell();
 
+  const layoutParam = search.get("layout");
+  const layout: BreakdownBy | "overview" = layoutParam === "project" || layoutParam === "member" ? layoutParam : "overview";
   const param = parseClientParam(search.get("client"));
   const projectParam = param ? parseProjectParam(search.get("project")) : undefined;
   const q = useTeamDashboard(workspaceId, param, canSeeTeamDashboard(role), projectParam);
@@ -111,6 +114,14 @@ export function TeamHome() {
     const last = readLast();
     const pick = list.find((c) => c.space_id === last) ?? [...list].sort((a, b) => a.name.localeCompare(b.name))[0];
     if (pick) go(pick.space_id);
+  };
+
+  const onLayout = (v: BreakdownBy | "overview") => {
+    const next = new URLSearchParams(search.toString());
+    if (v === "overview") next.delete("layout");
+    else next.set("layout", v);
+    const qs = next.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
   };
 
   const onScope = (v: ClientScope) => {
@@ -184,6 +195,9 @@ export function TeamHome() {
           />
         ) : d ? (
           <>
+            <div>
+              <BreakdownSwitch value={layout} onChange={onLayout} />
+            </div>
             {!exec || mode === "client" ? (
               <ClientStrip clients={d.clients} value={clientId} onPick={go} />
             ) : null}
@@ -191,7 +205,13 @@ export function TeamHome() {
             {clientId && projects.length === 0 ? (
               <EmptyState compact icon={FolderKanban} title="No projects in this client" description="Create a project in this space and it shows here." />
             ) : null}
-            {exec ? <Executive d={d} mode={mode} level={level} onOpen={go} lists={lists} /> : <Operations d={d} level={level} lists={lists} />}
+            {layout !== "overview" ? (
+              <BreakdownView ws={workspaceId} by={layout} spaceId={clientId} />
+            ) : exec ? (
+              <Executive d={d} mode={mode} level={level} onOpen={go} lists={lists} />
+            ) : (
+              <Operations d={d} level={level} lists={lists} />
+            )}
           </>
         ) : null}
       </div>

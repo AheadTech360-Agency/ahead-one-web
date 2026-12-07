@@ -33,6 +33,7 @@ import { ActivityList } from "./activity";
 import { Attachments } from "./attachments";
 import { CommentsThread } from "./comments";
 import { MoveTaskDialog } from "./move-task-dialog";
+import { RepeatControl } from "./repeat-control";
 import { Subtasks } from "./subtasks";
 import { AssigneeControl, DueControl, PriorityControl, StatusControl, useAssignable } from "./task-controls";
 
@@ -157,6 +158,11 @@ function DetailBody({
       <Prop label="Due">
         <DueControl task={task} disabled={!access.canEdit} variant="inline" emptyLabel="No due date" />
       </Prop>
+      {!task.parent_task_id && (
+        <Prop label="Repeat">
+          <RepeatControl taskId={task.id} disabled={!access.canEdit} />
+        </Prop>
+      )}
       {!panel && (
         <>
           <Prop label="List">
