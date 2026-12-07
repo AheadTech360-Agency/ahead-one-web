@@ -206,7 +206,7 @@ export function TeamHome() {
               <EmptyState compact icon={FolderKanban} title="No projects in this client" description="Create a project in this space and it shows here." />
             ) : null}
             {layout !== "overview" ? (
-              <BreakdownView ws={workspaceId} by={layout} spaceId={clientId} />
+              <BreakdownView ws={workspaceId} by={layout} spaceId={clientId} onOpenList={setOpenList} />
             ) : exec ? (
               <Executive d={d} mode={mode} level={level} onOpen={go} lists={lists} />
             ) : (
